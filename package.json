@@ -1,0 +1,12 @@
+{
+  "name": "job-management",
+  "private": true,
+  "scripts": {
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter web build && pnpm --filter api build",
+    "prisma:generate": "pnpm --filter api prisma:generate",
+    "test": "pnpm --filter web test && pnpm --filter api test",
+    "bundle:web": "pnpm --filter web build && pnpm --filter web exec node scripts/inline-vite.mjs"
+  }
+}

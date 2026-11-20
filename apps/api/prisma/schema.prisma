@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String              @id @default(cuid())
+  email          String              @unique
+  emailVerified  DateTime?
+  createdAt      DateTime            @default(now())
+  connections    PlatformConnection[]
+  homeworks      Homework[]
+  syncJobs       SyncJob[]
+}
+
+model PlatformConnection {
+  id                  String    @id @default(cuid())
+  userId              String
+  platform            String
+  encryptedCredential String?
+  sessionStatus       String    @default("unknown")
+  lastSyncedAt        DateTime?
+  createdAt           DateTime  @default(now())
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+}
+
+model Course {
+  id         String   @id @default(cuid())
+  userId     String
+  platform   String
+  externalId String
+  name       String
+  sourceUrl  String?
+  syncedAt   DateTime @default(now())
+
+  @@unique([userId, platform, externalId])
+}
+
+model Homework {
+  id          String     @id @default(cuid())
+  userId      String
+  platform    String
+  externalId  String
+  courseKey   String?
+  title       String
+  deadlineUtc DateTime?
+  status      String     @default("unknown")
+  score       String?
+  sourceUrl   String?
+  rawJson     String?
+  version     Int        @default(1)
+  syncedAt    DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminders   Reminder[]
+
+  @@unique([userId, platform, externalId])
+}
+
+model Reminder {
+  id            String   @id @default(cuid())
+  homeworkId    String
+  offsetMinutes Int
+  scheduledAt   DateTime
+  status        String   @default("pending")
+  attempts      Int      @default(0)
+  sentAt        DateTime?
+  createdAt     DateTime @default(now())
+  homework      Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt])
+}
+
+model SyncJob {
+  id         String    @id @default(cuid())
+  userId     String
+  platform   String
+  status     String
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  error      String?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  status    String
+  createdAt DateTime @default(now())
+}
