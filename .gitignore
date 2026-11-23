@@ -5,3 +5,4 @@ data/
 *.log
 *.tsbuildinfo
 apps/web/ui-check.png
+.parcel-cache/
