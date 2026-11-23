@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
-import { ArrowUpRight, Bell, BookOpen, Check, ChevronRight, CircleHelp, LayoutDashboard, ListTodo, Plus, RefreshCw, ScrollText, Settings2, Sprout } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Bell, BookOpen, ChevronRight, Languages, LayoutDashboard, ListTodo, ScrollText, Settings2 } from 'lucide-react'
+import { useI18n } from '../../i18n/locale'
+import { AuthDialog, type AuthMode } from './auth-dialog'
 
 export type Page = 'overview' | 'homeworks' | 'courses' | 'logs' | 'settings'
 const navigation = [
@@ -8,45 +10,56 @@ const navigation = [
   { id: 'courses' as const, label: '课程', icon: BookOpen },
   { id: 'logs' as const, label: '同步日志', icon: ScrollText },
   { id: 'settings' as const, label: '设置', icon: Settings2 },
-]
+] as const
 interface Props {
   page: Page
   onNavigate: (page: Page) => void
   remaining: number
-  onAdd: () => void
-  onSync: () => void
   children: ReactNode
 }
-export function WorkspaceLayout({ page, onNavigate, remaining, onAdd, onSync, children }: Props) {
+
+export function WorkspaceLayout({ page, onNavigate, remaining, children }: Props) {
+  const { locale, setLocale, t } = useI18n()
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null)
+  const authOpener = useRef<HTMLElement | null>(null)
+  const brand = useRef<HTMLButtonElement | null>(null)
+
+  function openAuth(mode: AuthMode) {
+    authOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setAuthMode(mode)
+  }
+
+  function restoreAuthFocus(event: Event) {
+    event.preventDefault()
+    if (authOpener.current?.isConnected) authOpener.current.focus()
+    else brand.current?.focus()
+  }
+
   return <div className="workspace-shell">
-    <a className="skip-link" href="#main-content">跳到主要内容</a>
+    <a className="skip-link" href="#main-content">{t('跳到主要内容')}</a>
     <aside className="workspace-sidebar">
-      <button className="brand" onClick={() => onNavigate('overview')} aria-label="课序工作台首页">
-        <span className="brand-symbol"><BookOpen size={22} strokeWidth={1.7} /><span /></span>
-        <span><strong>课序<span className="brand-dot">.</span></strong><small>COURSE DESK</small></span>
+      <button ref={brand} className="brand" onClick={() => onNavigate('overview')} aria-label={t('课序工作台首页')}>
+        <span className="brand-symbol"><BookOpen size={22} /></span><strong>{t('课序')}</strong>
       </button>
-      <p className="nav-caption">我的工作空间</p>
-      <nav aria-label="主导航">
+      <nav aria-label={t('主导航')}>
         {navigation.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={`nav-item ${page === id ? 'active' : ''}`} aria-current={page === id ? 'page' : undefined}>
-          <Icon size={18} strokeWidth={1.7} /><span>{label}</span>{id === 'homeworks' && <span className="nav-count" aria-hidden="true">{remaining}</span>}
+          <Icon size={18} strokeWidth={1.7} /><span>{t(label)}</span>{id === 'homeworks' && <span className="nav-count" aria-hidden="true">{remaining}</span>}
         </button>)}
       </nav>
-      <div className="sidebar-bottom">
-        <div className="sidebar-note"><Sprout size={28} strokeWidth={1.1} /><p>每一次完成，<br />都是一点点成长。</p><span>ONE TASK AT A TIME.</span></div>
-        <button className="sidebar-help" onClick={() => onNavigate('settings')}><CircleHelp size={16} />关于本地工作台<ArrowUpRight size={14} /></button>
-        <div className="local-profile"><span className="avatar">我</span><div><strong>我的学习空间</strong><span><i />本地工作台</span></div><Check size={15} /></div>
-      </div>
+      <div className="sidebar-bottom">{t('本地工作台')}</div>
     </aside>
     <div className="workspace-main">
       <header className="workspace-topbar">
-        <div className="breadcrumb"><span>我的工作台</span><ChevronRight size={13} /><strong>{navigation.find(item => item.id === page)?.label}</strong></div>
-        <div className="topbar-actions"><span className="local-badge"><i /> LOCAL FIRST</span><button className="icon-button" aria-label="提醒设置" onClick={() => onNavigate('settings')}><Bell size={18} /></button><span className="topbar-divider" /><span className="avatar mini" aria-label="本地用户">我</span></div>
+        <div className="breadcrumb"><span>{t('工作台')}</span><ChevronRight size={14} /><strong>{t(navigation.find(item => item.id === page)!.label)}</strong></div>
+        <div className="topbar-actions">
+          <button type="button" className="button button-quiet compact locale-toggle" aria-label={t(locale === 'zh' ? '切换到英文' : '切换到中文')} onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}><Languages size={16} />{locale === 'zh' ? 'EN' : '中文'}</button>
+          <button className="icon-button" aria-label={t('提醒设置')} onClick={() => onNavigate('settings')}><Bell size={18} /></button>
+          <button className="button button-quiet" onClick={() => openAuth('login')}>{t('登录')}</button>
+          <button className="button button-primary" onClick={() => openAuth('register')}>{t('注册')}</button>
+        </div>
       </header>
-      <main id="main-content" className="workspace-content">
-        <div className="page-tools"><span className="eyebrow">A LITTLE CLARITY, EVERY DAY</span><div><button className="button button-quiet" onClick={onSync}><RefreshCw size={15} />检查同步</button><button className="button button-primary" onClick={onAdd}><Plus size={16} />添加作业</button></div></div>
-        {children}
-      </main>
-      <footer className="workspace-footer"><span>课序 / 把学习安排得刚刚好。</span><span>北京时间 · 本地记录仅保存在当前浏览器</span></footer>
+      <main id="main-content" className="workspace-content">{children}</main>
     </div>
+    <AuthDialog mode={authMode} onModeChange={setAuthMode} onCloseAutoFocus={restoreAuthFocus} />
   </div>
 }

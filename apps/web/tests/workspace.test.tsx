@@ -18,12 +18,180 @@ function seedFixture() {
   saveWorkspace(localStorage, createInitialWorkspace(fixtureNow))
 }
 
+it('总览使用清晰标题和宽作业布局，不再输出装饰英文与大幅插画', () => {
+  const { container } = render(<App />)
+  expect(screen.getByRole('heading', { level: 1, name: '学习总览' })).toBeTruthy()
+  expect(container.querySelector('.dashboard-grid > .task-browser')).not.toBeNull()
+  expect(container.querySelector('.focus-art')).toBeNull()
+  expect(container.querySelector('.eyebrow')).toBeNull()
+  expect(container.querySelector('.sidebar-note')).toBeNull()
+})
+
+it('正文用 DM Sans、标题与数字用 Space Grotesk，中文回退系统字体，字体内联并附许可证', () => {
+  const { container } = render(<><style>{compiledCss}</style><App /></>)
+  const family = getComputedStyle(document.body).fontFamily
+  expect(family).toMatch(/^['"]?DM Sans/)
+  expect(family).toContain('PingFang SC')
+  expect(family).toContain('Microsoft YaHei')
+  for (const selector of ['.page-intro h1', '.panel-heading h2', '.metric > strong']) {
+    const display = getComputedStyle(container.querySelector(selector)!).fontFamily
+    expect(display, selector).toMatch(/^['"]?Space Grotesk/)
+    expect(display, selector).toContain('PingFang SC')
+  }
+  const fontFaces: string[] = []
+  postcss.parse(workspaceCss).walkAtRules('font-face', rule => { fontFaces.push(rule.toString()) })
+  expect(fontFaces.join('\n')).toContain("url('./assets/dm-sans-latin.woff2?inline')")
+  expect(fontFaces.join('\n')).toContain("url('./assets/space-grotesk-latin.woff2?inline')")
+  for (const file of ['dm-sans-latin.woff2', 'space-grotesk-latin.woff2']) {
+    expect(readFileSync(resolve(process.cwd(), 'src/assets', file)).subarray(0, 4).toString(), file).toBe('wOF2')
+  }
+  const license = readFileSync(resolve(process.cwd(), 'public/space-grotesk.LICENSE.txt'), 'utf8')
+  expect(license).toContain('Space Grotesk')
+  expect(license).toContain('SIL OPEN FONT LICENSE')
+  expect(readFileSync(resolve(process.cwd(), 'scripts/inline-vite.mjs'), 'utf8')).toContain('space-grotesk.LICENSE.txt')
+})
+
+it('冷调青紫样式保留侧栏、顶栏和作业区的布局规格', () => {
+  const { container } = render(<><style>{compiledCss}</style><App /></>)
+  const style = (selector: string) => getComputedStyle(container.querySelector(selector)!)
+  expect(getComputedStyle(document.body).backgroundColor).toBe('rgb(250, 248, 255)')
+  expect(style('.button-primary').backgroundColor).toBe('rgb(19, 27, 46)')
+  expect(style('.button-primary').color).toBe('rgb(255, 255, 255)')
+  expect(style('.focus-card').backgroundColor).toBe('rgb(255, 243, 240)')
+  expect(style('.metric-label svg').color).toBe('rgb(81, 91, 110)')
+  expect(style('.workspace-topbar').getPropertyValue('backdrop-filter')).toContain('blur')
+  expect(style('.workspace-sidebar').getPropertyValue('backdrop-filter')).toContain('blur')
+  expect(style('.workspace-sidebar').width).toBe('220px')
+  expect(style('.workspace-main').marginLeft).toBe('220px')
+  expect(style('.workspace-topbar').height).toBe('56px')
+  expect(style('.metrics').gridTemplateColumns).toBe('repeat(4, minmax(0px, 1fr))')
+  expect(style('.task-row').gridTemplateColumns).toBe('20px minmax(0px, 1fr) 180px 114px')
+  expect(style('.dashboard-grid').gap).toBe('16px')
+})
+
+it('品牌渐变只用于页面标题、品牌图标、导航指示条和弹窗顶部细线', () => {
+  const users: string[] = []
+  const definitions: string[] = []
+  postcss.parse(workspaceCss).walkDecls(decl => {
+    if (decl.prop === '--brand-gradient') definitions.push(decl.value)
+    if (decl.value.includes('var(--brand-gradient)')) users.push((decl.parent as { selector?: string }).selector ?? '')
+  })
+  expect(definitions).toEqual(['linear-gradient(90deg, #00677f, #7d2dce)'])
+  expect(users.sort()).toEqual([
+    '.brand-symbol',
+    '.nav-item.active::before',
+    '.page-intro h1',
+    '.workspace-dialog::before, .homework-details::before',
+  ])
+})
+
+it('弹窗使用玻璃卡片与模糊遮罩，登录弹窗仍如实提示账号服务未接通', async () => {
+  const user = userEvent.setup()
+  render(<><style>{compiledCss}</style><App /></>)
+  await user.click(screen.getByRole('button', { name: '登录' }))
+  const dialog = screen.getByRole('dialog')
+  const overlay = document.querySelector('.workspace-overlay')
+  expect(overlay).not.toBeNull()
+  expect(getComputedStyle(overlay!).getPropertyValue('backdrop-filter')).toContain('blur')
+  expect(getComputedStyle(overlay!).backgroundColor).toBe('rgba(19, 27, 46, 0.4)')
+  const card = getComputedStyle(dialog)
+  expect(card.backgroundColor).toBe('rgba(255, 255, 255, 0.92)')
+  expect(card.getPropertyValue('backdrop-filter')).toContain('blur')
+  expect(card.borderRadius).toBe('16px')
+  expect(within(dialog).getByText('账号服务尚未接通，表单不会发送或保存账号信息。')).toBeTruthy()
+})
+
+it('作业详情抽屉与弹窗共用玻璃质感', async () => {
+  seedFixture()
+  const user = userEvent.setup()
+  render(<><style>{compiledCss}</style><App /></>)
+  await user.click(screen.getByRole('button', { name: '查看作业：第 6 章：线性代数基础训练' }))
+  const sheet = getComputedStyle(screen.getByRole('dialog'))
+  expect(sheet.backgroundColor).toBe('rgba(255, 255, 255, 0.92)')
+  expect(sheet.getPropertyValue('backdrop-filter')).toContain('blur')
+  expect(document.querySelector('.workspace-overlay')).not.toBeNull()
+})
+
+it('页面进场动效只在未要求减少动态效果时启用', () => {
+  const root = postcss.parse(workspaceCss)
+  const keyframes: string[] = []
+  root.walkAtRules('keyframes', rule => { keyframes.push(rule.params) })
+  expect(keyframes).toContain('page-rise')
+  const scopes: string[] = []
+  root.walkDecls('animation', decl => {
+    const scope = decl.parent?.parent as { type?: string; params?: string } | undefined
+    scopes.push(scope?.type === 'atrule' ? scope.params ?? '' : '')
+  })
+  expect(scopes.length).toBeGreaterThan(0)
+  expect(scopes.every(params => params === '(prefers-reduced-motion: no-preference)')).toBe(true)
+})
+
+it('作业分组默认展开且可独立折叠，不收起其他分组', async () => {
+  seedFixture()
+  const user = userEvent.setup()
+  render(<App />)
+  const reviewGroup = screen.getByRole('region', { name: '需要回看' })
+  const todayGroup = screen.getByRole('region', { name: '今天截止' })
+  const reviewToggle = within(reviewGroup).getByRole('button', { name: '需要回看' })
+  const todayToggle = within(todayGroup).getByRole('button', { name: '今天截止' })
+  const reviewContent = document.getElementById(reviewToggle.getAttribute('aria-controls') ?? '')
+  const todayContent = document.getElementById(todayToggle.getAttribute('aria-controls') ?? '')
+  expect(reviewContent).not.toBeNull()
+  expect(todayContent).not.toBeNull()
+  expect(reviewToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(todayToggle.getAttribute('aria-expanded')).toBe('true')
+  await user.click(reviewToggle)
+  expect(reviewToggle.getAttribute('aria-expanded')).toBe('false')
+  expect(reviewContent!.hasAttribute('hidden')).toBe(true)
+  expect(todayToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(todayContent!.hasAttribute('hidden')).toBe(false)
+  await user.click(reviewToggle)
+  expect(reviewToggle.getAttribute('aria-expanded')).toBe('true')
+  expect(reviewContent!.hasAttribute('hidden')).toBe(false)
+})
+
+it('列表任务使用完整边框明确划分每项记录', () => {
+  seedFixture()
+  const { container } = render(<><style>{compiledCss}</style><App /></>)
+  const row = getComputedStyle(container.querySelector('.task-row')!)
+  for (const side of ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'] as const) {
+    expect(row[side]).toBe('1px')
+  }
+  expect(row.borderTopStyle).toBe('solid')
+  expect(row.borderTopColor).toBe('rgb(226, 229, 241)')
+  expect(row.borderRadius).toBe('10px')
+})
+
+it('近期截止卡使用红色高光且关键文字保持可读', () => {
+  seedFixture()
+  const { container } = render(<><style>{compiledCss}</style><App /></>)
+  const focus = getComputedStyle(container.querySelector('.focus-card')!)
+  expect(focus.backgroundColor).toBe('rgb(255, 243, 240)')
+  expect(focus.borderTopColor).toBe('rgb(227, 180, 171)')
+  expect(getComputedStyle(container.querySelector('.focus-label')!).color).toBe('rgb(138, 47, 37)')
+  expect(getComputedStyle(container.querySelector('.focus-deadline > span')!).color).toBe('rgb(138, 47, 37)')
+})
+
+it('设置页盾牌图标使用独立绿色高光，不改变提示卡', async () => {
+  seedFixture()
+  const user = userEvent.setup()
+  const { container } = render(<><style>{compiledCss}</style><App /></>)
+  await user.click(screen.getByRole('button', { name: '设置', exact: true }))
+  const mark = container.querySelector('.privacy-mark')
+  expect(mark).not.toBeNull()
+  const markStyle = getComputedStyle(mark!)
+  expect(markStyle.backgroundColor).toBe('rgb(234, 244, 236)')
+  expect(markStyle.borderTopColor).toBe('rgb(184, 214, 191)')
+  expect(getComputedStyle(mark!.querySelector('svg')!).color).toBe('rgb(47, 107, 70)')
+  expect(getComputedStyle(container.querySelector('.privacy-note')!).backgroundColor).toBe('rgb(250, 248, 255)')
+})
+
 it('待处理统计钻取恰好5项，包含未知记录但没有已交及已批阅', async () => {
   seedFixture()
   const user = userEvent.setup()
   render(<App />)
   const metric = screen.getByRole('button', { name: '筛选待处理作业' })
-  expect(metric.textContent).toContain('05')
+  expect(metric.querySelector('strong')?.textContent).toBe('5')
   await user.click(metric)
   expect(screen.getAllByRole('button', { name: /^查看作业：/ })).toHaveLength(5)
   expect(screen.queryByRole('button', { name: '查看作业：实训 04：栈与队列实现' })).toBeNull()
@@ -118,7 +286,7 @@ it('桌面侧栏允许纵向滚动，品牌、导航和底部不被挤压', () =
 it('任务必要信息使用可读字号和AA文本对比度，色值来自实际CSS计算样式', async () => {
   seedFixture()
   const { container } = render(<><style>{compiledCss}</style><App /></>)
-  const sizePairs = [['.task-title', 14], ['.task-meta', 11], ['.task-deadline', 11], ['.status-pill', 10], ['.filter-line select', 11], ['.button', 12]] as const
+  const sizePairs = [['.task-title', 14], ['.task-meta', 14], ['.task-deadline', 14], ['.status-pill', 14], ['.filter-line select', 14], ['.button', 14]] as const
   for (const [selector, minimum] of sizePairs) {
     expect(parseFloat(getComputedStyle(container.querySelector(selector)!).fontSize), selector).toBeGreaterThanOrEqual(minimum)
   }
@@ -134,7 +302,7 @@ it('任务必要信息使用可读字号和AA文本对比度，色值来自实�
     ['.status-pending', '.status-pending'], ['.status-unknown', '.status-unknown'],
     ['.status-submitted', '.status-submitted'], ['.status-graded', '.status-graded'],
     ['.filter-line select', '.filter-line'], ['.data-notice', '.data-notice'],
-    ['.panel-subtitle', '.panel'], ['.panel-footnote', '.panel'], ['.connection-state', '.connection-state'],
+    ['.panel-footnote', '.panel'], ['.connection-state', '.connection-state'],
   ]) {
     const text = luminance(getComputedStyle(container.querySelector(foreground)!).color)
     const surface = luminance(getComputedStyle(container.querySelector(background)!).backgroundColor)

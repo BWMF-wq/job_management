@@ -1,0 +1,108 @@
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { PlatformCode } from '@deadline/contracts'
+import { useAuth } from './auth-context'
+import {
+  ApiError,
+  apiEnabled,
+  addConnection,
+  checkConnection,
+  listConnections,
+  listSyncJobs,
+  removeConnection,
+  triggerSync,
+  type ConnectionDto,
+  type SyncJobDto,
+} from './client'
+
+export interface WorkspaceApiValue {
+  enabled: boolean
+  connections: ConnectionDto[]
+  jobs: SyncJobDto[]
+  error: string
+  busy: boolean
+  refresh: () => Promise<void>
+  connect: (platform: PlatformCode, credential: string) => Promise<boolean>
+  disconnect: (id: string) => Promise<boolean>
+  check: (id: string) => Promise<boolean>
+  sync: () => Promise<boolean>
+}
+
+function useWorkspaceApiState(): WorkspaceApiValue {
+  const { user } = useAuth()
+  const enabled = apiEnabled() && Boolean(user)
+  const [connections, setConnections] = useState<ConnectionDto[]>([])
+  const [jobs, setJobs] = useState<SyncJobDto[]>([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const refresh = useCallback(async () => {
+    if (!enabled) return
+    try {
+      const [connectionResult, jobResult] = await Promise.all([listConnections(), listSyncJobs()])
+      setConnections(connectionResult.connections)
+      setJobs(jobResult.jobs)
+      setError('')
+    } catch (cause) {
+      setError(messageOf(cause))
+    }
+  }, [enabled])
+
+  useEffect(() => { void refresh() }, [refresh])
+
+  async function run(action: () => Promise<void>): Promise<boolean> {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      return true
+    } catch (cause) {
+      setError(messageOf(cause))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const connect = useCallback((platform: PlatformCode, credential: string) => run(async () => {
+    await addConnection(platform, credential)
+    await refresh()
+  }), [refresh])
+
+  const disconnect = useCallback((id: string) => run(async () => {
+    await removeConnection(id)
+    await refresh()
+  }), [refresh])
+
+  const check = useCallback((id: string) => run(async () => {
+    const result = await checkConnection(id)
+    setConnections(current => current.map(item => item.id === id ? { ...item, sessionStatus: result.sessionStatus } : item))
+  }), [])
+
+  const sync = useCallback(() => run(async () => {
+    await triggerSync()
+    await refresh()
+  }), [refresh])
+
+  return useMemo(
+    () => ({ enabled, connections, jobs, error, busy, refresh, connect, disconnect, check, sync }),
+    [enabled, connections, jobs, error, busy, refresh, connect, disconnect, check, sync],
+  )
+}
+
+const WorkspaceApiContext = createContext<WorkspaceApiValue | null>(null)
+
+export function WorkspaceApiProvider({ children }: { children: ReactNode }) {
+  const value = useWorkspaceApiState()
+  return createElement(WorkspaceApiContext.Provider, { value }, children)
+}
+
+export function useWorkspaceApi(): WorkspaceApiValue {
+  const value = useContext(WorkspaceApiContext)
+  if (!value) throw new Error('useWorkspaceApi must be used within WorkspaceApiProvider')
+  return value
+}
+
+function messageOf(cause: unknown): string {
+  if (cause instanceof ApiError) return cause.message
+  return cause instanceof Error ? cause.message : '请求失败，请稍后重试。'
+}

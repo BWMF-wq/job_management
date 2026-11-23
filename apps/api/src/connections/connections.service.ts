@@ -1,0 +1,86 @@
+import { Injectable, NotFoundException } from '@nestjs/common'
+import type { PlatformCode, SessionState } from '@deadline/contracts'
+import { PrismaService } from '../prisma/prisma.service'
+import { SyncService } from '../sync/sync.service'
+import { encryptCredential } from '../auth/crypto.util'
+
+export interface ConnectionView {
+  id: string
+  platform: string
+  sessionStatus: string
+  lastSyncedAt: Date | null
+  createdAt: Date
+}
+
+function toView(connection: {
+  id: string
+  platform: string
+  sessionStatus: string
+  lastSyncedAt: Date | null
+  createdAt: Date
+}): ConnectionView {
+  return {
+    id: connection.id,
+    platform: connection.platform,
+    sessionStatus: connection.sessionStatus,
+    lastSyncedAt: connection.lastSyncedAt,
+    createdAt: connection.createdAt,
+  }
+}
+
+@Injectable()
+export class ConnectionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sync: SyncService,
+  ) {}
+
+  async list(userId: string): Promise<ConnectionView[]> {
+    const connections = await this.prisma.platformConnection.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    })
+    return connections.map(toView)
+  }
+
+  async create(
+    userId: string,
+    platform: PlatformCode,
+    credential: string,
+  ): Promise<ConnectionView> {
+    const connection = await this.prisma.platformConnection.create({
+      data: {
+        userId,
+        platform,
+        encryptedCredential: encryptCredential(credential),
+        sessionStatus: 'unknown',
+      },
+    })
+    return toView(connection)
+  }
+
+  async remove(userId: string, id: string): Promise<void> {
+    const result = await this.prisma.platformConnection.deleteMany({
+      where: { id, userId },
+    })
+    if (result.count === 0) throw new NotFoundException('Connection not found')
+  }
+
+  async check(userId: string, id: string): Promise<{ sessionStatus: SessionState }> {
+    const connection = await this.prisma.platformConnection.findFirst({
+      where: { id, userId },
+    })
+    if (!connection) throw new NotFoundException('Connection not found')
+
+    const sessionStatus = await this.sync.checkConnection({
+      userId,
+      connectionId: connection.id,
+      platform: connection.platform as PlatformCode,
+    })
+    await this.prisma.platformConnection.update({
+      where: { id: connection.id },
+      data: { sessionStatus },
+    })
+    return { sessionStatus }
+  }
+}

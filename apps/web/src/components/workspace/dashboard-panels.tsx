@@ -1,40 +1,115 @@
-import { ArrowRight, ArrowUpRight, BellRing, CalendarDays, Check, CircleHelp, Clock3, Link2, Mail, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { ArrowRight, ArrowUpRight, BellRing, CalendarDays, Check, CircleHelp, Clock3, Link2, Mail, Plus, ShieldCheck, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Switch } from '../ui/switch'
-import { formatDate, formatTime, getSummary, isHandled, platformMeta, relativeDeadline, shanghaiDay, weekDays, type Bucket, type Homework, type ReminderPreferences } from '../../features/homework/model'
+import type { PlatformCode } from '@deadline/contracts'
+import { getSummary, isHandled, platformMeta, shanghaiDay, weekDays, type Bucket, type Homework, type ReminderPreferences } from '../../features/homework/model'
+import { apiEnabled, type ConnectionDto } from '../../features/api/client'
+import { useWorkspaceApi } from '../../features/api/use-workspace-api'
+import { useI18n } from '../../i18n/locale'
 import { PlatformMark } from './primitives'
 
 export function FocusCard({ items, now, onSelect, onView }: { items: Homework[]; now: number; onSelect: (item: Homework) => void; onView: () => void }) {
+  const { t, formatDate, formatTime, relativeDeadline } = useI18n()
   const next = items.filter(item => !isHandled(item) && item.deadlineUtc && Date.parse(item.deadlineUtc) > now).sort((a, b) => Date.parse(a.deadlineUtc!) - Date.parse(b.deadlineUtc!))[0]
   return <section className="focus-card">
-    <div className="focus-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" /><span className="orbit-center"><Check size={31} strokeWidth={1.2} /></span><i className="orbit-dot dot-one" /><i className="orbit-dot dot-two" /></div>
-    <div className="focus-eyebrow"><span className="live-dot" />{next ? '下一个截止 · NEXT UP' : '为下一步，留一点空间'}</div>
-    <h2>{next ? next.title : '眼前的节奏，刚刚好。'}</h2><p>{next ? `${next.course} · ${next.source === 'demo' ? '演示记录' : '本地记录'}` : '没有即将截止的作业。你可以查看全部记录，或安排新的任务。'}</p>
-    <div className="focus-bottom"><div>{next ? <><span className="focus-time">{formatTime(next.deadlineUtc!)}</span><small>{formatDate(next.deadlineUtc!)} · {relativeDeadline(next.deadlineUtc, now)}</small></> : <span className="focus-clear">MAKE ROOM FOR WHAT MATTERS.</span>}</div><button onClick={() => next ? onSelect(next) : onView()}>{next ? '查看作业' : '查看全部'}<ArrowUpRight size={17} /></button></div>
+    <div className="focus-content">
+      <span className="focus-label"><CalendarDays size={16} aria-hidden="true" />{t('近期截止')}</span>
+      <h2>{next ? next.title : t('暂无即将截止的作业')}</h2>
+      {next && <p>{next.course} · {t(next.source === 'demo' ? '演示记录' : '本地记录')}</p>}
+    </div>
+    {next && <div className="focus-deadline"><strong>{formatDate(next.deadlineUtc!)} · {formatTime(next.deadlineUtc!)}</strong><span>{relativeDeadline(next.deadlineUtc, now)}</span></div>}
+    <button className="button button-quiet" onClick={() => next ? onSelect(next) : onView()}>{t(next ? '查看作业' : '查看全部')}<ArrowUpRight size={16} aria-hidden="true" /></button>
   </section>
 }
+
 export function Metrics({ items, now, onFilter }: { items: Homework[]; now: number; onFilter: (bucket: Bucket) => void }) {
+  const { t } = useI18n()
   const stats = getSummary(items, now)
   const metrics = [
-    { label: '待处理作业', value: stats.remaining, note: `${stats.today} 项今天截止`, bucket: 'active' as const, icon: CalendarDays, className: '' },
-    { label: '24 小时内', value: stats.urgent, note: `${stats.critical} 项不足 2 小时`, bucket: 'urgent' as const, icon: Clock3, className: 'metric-urgent' },
-    { label: '信息待确认', value: stats.unknown, note: '截止或提交状态未知', bucket: 'unknown' as const, icon: CircleHelp, className: '' },
-    { label: '已处理 / 已交', value: stats.completed, note: '每一步都算数', bucket: 'completed' as const, icon: Check, className: '' },
+    { label: '待处理作业' as const, value: stats.remaining, bucket: 'active' as const, icon: CalendarDays, className: '' },
+    { label: '24 小时内' as const, value: stats.urgent, bucket: 'urgent' as const, icon: Clock3, className: 'metric-urgent' },
+    { label: '信息待确认' as const, value: stats.unknown, bucket: 'unknown' as const, icon: CircleHelp, className: '' },
+    { label: '已处理 / 已交' as const, value: stats.completed, bucket: 'completed' as const, icon: Check, className: '' },
   ]
-  return <section className="metrics" aria-label="作业统计">{metrics.map(metric => <button key={metric.label} className={`metric ${metric.className}`} onClick={() => onFilter(metric.bucket)} aria-label={`筛选${metric.label}`}><span className="metric-label">{metric.label}<metric.icon size={15} /></span><strong>{String(metric.value).padStart(2, '0')}<ArrowUpRight size={17} /></strong><small>{metric.note}</small></button>)}</section>
+  return <section className="metrics" aria-label={t('作业统计')}>{metrics.map(metric => <button key={metric.label} className={`metric ${metric.className}`} onClick={() => onFilter(metric.bucket)} aria-label={t('筛选{label}', { label: t(metric.label) })}><span className="metric-label">{t(metric.label)}<metric.icon size={18} aria-hidden="true" /></span><strong>{metric.value}</strong></button>)}</section>
 }
+
 export function WeekRhythm({ items, now, onDay }: { items: Homework[]; now: number; onDay: (day: string) => void }) {
+  const { t, formatWeekday } = useI18n()
   const days = weekDays(now, 0)
   const counts = days.map(day => items.filter(item => !isHandled(item) && item.deadlineUtc && shanghaiDay(item.deadlineUtc) === day.key).length)
   const max = Math.max(3, ...counts)
   const summary = getSummary(items, now)
-  return <section className="panel rhythm-panel"><div className="panel-heading"><h2>本周节奏</h2><span className="eyebrow">THIS WEEK</span></div><div className="rhythm-caption"><strong>{counts.reduce((a, b) => a + b, 0)}</strong><span>项待处理作业<br /><small>分散安排，不必赶在最后</small></span></div><div className="rhythm-chart">{days.map((day, index) => <button key={day.key} className={day.key === shanghaiDay(now) ? 'today' : ''} onClick={() => onDay(day.key)} aria-label={`查看${day.key}的作业，${counts[index]}项待处理`}><span className="bar-space"><i style={{ height: `${Math.max(6, counts[index] / max * 100)}%` }} /></span><small>{day.label}</small></button>)}</div><div className="rhythm-footer"><span><i />待处理任务分布</span><span>{summary.completed}/{summary.total} 已处理或已交</span></div></section>
+  return <section className="panel rhythm-panel">
+    <div className="panel-heading"><h2>{t('本周节奏')}</h2></div>
+    <div className="rhythm-caption"><strong>{counts.reduce((a, b) => a + b, 0)}</strong><span>{t('项待处理作业')}</span></div>
+    <div className="rhythm-chart">{days.map((day, index) => <button key={day.key} className={day.key === shanghaiDay(now) ? 'today' : ''} onClick={() => onDay(day.key)} aria-label={t('查看{day}的作业，{count}项待处理', { day: day.key, count: counts[index] })}><span className="bar-space"><i style={{ height: `${Math.max(6, counts[index] / max * 100)}%` }} /></span><span>{formatWeekday(day.key, 'short')}</span></button>)}</div>
+    <div className="rhythm-footer"><span><i aria-hidden="true" />{t('待处理任务分布')}</span><span>{t('{completed}/{total} 已处理或已交', { completed: summary.completed, total: summary.total })}</span></div>
+  </section>
 }
-export function PlatformPanel({ onLogs }: { onLogs: () => void }) {
-  return <section className="panel platform-panel"><div className="panel-heading"><h2>平台连接</h2><Link2 size={16} /></div><p className="panel-subtitle">统一入口，连接仍待接入。</p><div className="platform-list">{Object.entries(platformMeta).map(([key, meta]) => <div className="platform-row" key={key}><PlatformMark platform={key as Homework['platform']} /><div><strong>{meta.label}</strong><small>尚未绑定平台账号</small></div><span className="connection-state">未接入</span></div>)}</div><button className="panel-link" onClick={onLogs}>查看接入与同步状态<ArrowRight size={14} /></button></section>
+
+export function PlatformPanel({ onLogs, connections = [], enabled = false }: { onLogs: () => void; connections?: ConnectionDto[]; enabled?: boolean }) {
+  const { t } = useI18n()
+  const api = useWorkspaceApi()
+  const [adding, setAdding] = useState<PlatformCode | null>(null)
+  const [credential, setCredential] = useState('')
+  const [formError, setFormError] = useState('')
+  const live = enabled && apiEnabled()
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!adding) return
+    setFormError('')
+    const ok = await api.connect(adding, credential)
+    if (ok) { setAdding(null); setCredential('') }
+    else setFormError(api.error || t('连接失败，请稍后重试。'))
+  }
+
+  return <section className="panel platform-panel">
+    <div className="panel-heading"><h2>{t('平台连接')}</h2><Link2 size={18} aria-hidden="true" /></div>
+    <div className="platform-list">{Object.entries(platformMeta).map(([key, meta]) => {
+      const platform = key as PlatformCode
+      const connection = live ? connections.find(item => item.platform === platform) : undefined
+      return <div className="platform-row" key={key}>
+        <PlatformMark platform={key as Homework['platform']} /><strong>{t(meta.label)}</strong>
+        <span className="connection-state" data-status={connection?.sessionStatus}>
+          {t(connection ? `状态：${connection.sessionStatus}` : '未接入')}
+        </span>
+        {live && (connection
+          ? <span className="platform-actions">
+              <button aria-label={t('检查连接')} title={t('检查连接')} disabled={api.busy} onClick={() => void api.check(connection.id)}><Check size={15} /></button>
+              <button aria-label={t('删除连接')} title={t('删除连接')} disabled={api.busy} onClick={() => void api.disconnect(connection.id)}><Trash2 size={15} /></button>
+            </span>
+          : <button className="platform-add" aria-label={t('添加连接')} title={t('添加连接')} onClick={() => { setAdding(platform); setCredential(''); setFormError('') }}><Plus size={15} /></button>)}
+      </div>
+    })}</div>
+    {live && adding && <form className="connection-form" onSubmit={submit}>
+      <label htmlFor="connection-credential">{t('平台凭证')}</label>
+      <input id="connection-credential" type="password" autoComplete="off" value={credential} onChange={event => setCredential(event.target.value)} placeholder={t('输入 Cookie 或访问凭证')} required autoFocus />
+      {formError && <p className="form-error" role="alert">{formError}</p>}
+      <div className="connection-form-actions"><button type="button" className="button button-quiet compact" onClick={() => setAdding(null)}>{t('取消')}</button><button type="submit" className="button button-primary compact" disabled={api.busy}>{t('保存连接')}</button></div>
+    </form>}
+    {api.error && live && <p className="form-error" role="alert">{api.error}</p>}
+    <button className="panel-link" onClick={onLogs}>{t('查看接入与同步状态')}<ArrowRight size={16} aria-hidden="true" /></button>
+  </section>
 }
+
 export function ReminderPanel({ preferences, onChange, full = false }: { preferences: ReminderPreferences; onChange: (key: keyof ReminderPreferences, value: boolean) => void; full?: boolean }) {
-  return <section className={`panel reminder-panel ${full ? 'full-panel' : ''}`}><div className="panel-heading"><h2><BellRing size={16} />提醒偏好</h2><span className="soft-tag">本地保存</span></div><p className="panel-subtitle">给重要的截止日期，留出一点余量。</p><div className="reminder-options">{[{ key: 'h24' as const, label: '提前 24 小时', detail: '提前安排' }, { key: 'h3' as const, label: '提前 3 小时', detail: '留好余量' }, { key: 'h1' as const, label: '提前 1 小时', detail: '最后检查' }].map(option => <div className="reminder-option" key={option.key}><label htmlFor={`reminder-${option.key}`}>{option.label}{full && <small>{option.detail}</small>}</label><Switch id={`reminder-${option.key}`} aria-label={option.label} checked={preferences[option.key]} onCheckedChange={value => onChange(option.key, value)} /></div>)}</div><div className="mail-state"><Mail size={15} /><span>邮件投递尚未接通</span><span className="connection-state">未启用</span></div><p className="panel-footnote">当前仅保存偏好，不会发送提醒邮件。</p></section>
+  const { t } = useI18n()
+  const options = [
+    { key: 'h24' as const, label: '提前 24 小时' as const },
+    { key: 'h3' as const, label: '提前 3 小时' as const },
+    { key: 'h1' as const, label: '提前 1 小时' as const },
+  ]
+  return <section className={`panel reminder-panel ${full ? 'full-panel' : ''}`}>
+    <div className="panel-heading"><h2><BellRing size={18} aria-hidden="true" />{t('提醒偏好')}</h2></div>
+    <div className="reminder-options">{options.map(option => <div className="reminder-option" key={option.key}><label htmlFor={`reminder-${option.key}`}>{t(option.label)}</label><Switch id={`reminder-${option.key}`} aria-label={t(option.label)} checked={preferences[option.key]} onCheckedChange={value => onChange(option.key, value)} /></div>)}</div>
+    <div className="mail-state"><Mail size={16} aria-hidden="true" /><span>{t('邮件投递尚未接通')}</span></div>
+    <p className="panel-footnote">{t('提醒偏好仅保存在当前浏览器。')}</p>
+  </section>
 }
+
 export function DisplaySettings({ showDemo, onChange }: { showDemo: boolean; onChange: (value: boolean) => void }) {
-  return <section className="panel full-panel"><div className="panel-heading"><h2><SlidersHorizontal size={17} />工作台显示</h2></div><div className="display-option"><div><label htmlFor="show-demo">显示演示数据</label><p>用于体验页面与交互。关闭后只显示你的本地记录，不会删除任何内容。</p></div><Switch id="show-demo" aria-label="显示演示数据" checked={showDemo} onCheckedChange={onChange} /></div><div className="privacy-note"><ShieldCheck size={22} /><div><strong>数据与设备边界</strong><p>本地记录与偏好保存在当前浏览器中，清理浏览器数据会一并移除。当前未接收或保存任何平台密码、Cookie，也尚未实现邮箱验证。</p></div></div></section>
+  const { t } = useI18n()
+  return <section className="panel full-panel"><div className="panel-heading"><h2><SlidersHorizontal size={18} />{t('工作台显示')}</h2></div><div className="display-option"><div><label htmlFor="show-demo">{t('显示演示数据')}</label><p>{t('用于体验页面与交互。关闭后只显示你的本地记录，不会删除任何内容。')}</p></div><Switch id="show-demo" aria-label={t('显示演示数据')} checked={showDemo} onCheckedChange={onChange} /></div><div className="privacy-note"><span className="privacy-mark"><ShieldCheck size={22} /></span><div><strong>{t('数据与设备边界')}</strong><p>{t('本地记录与偏好保存在当前浏览器中，清理浏览器数据会一并移除。当前未接收或保存任何平台密码、Cookie，也尚未实现邮箱验证。')}</p></div></div></section>
 }

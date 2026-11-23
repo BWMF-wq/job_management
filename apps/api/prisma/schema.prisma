@@ -10,11 +10,22 @@ datasource db {
 model User {
   id             String              @id @default(cuid())
   email          String              @unique
+  passwordHash   String?
   emailVerified  DateTime?
   createdAt      DateTime            @default(now())
   connections    PlatformConnection[]
   homeworks      Homework[]
   syncJobs       SyncJob[]
+  sessions       AuthSession[]
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PlatformConnection {

@@ -13,3 +13,32 @@ export interface HomeworkDto {
   sourceUrl?: string
   syncedAt: string | null
 }
+
+/** Authenticated user as returned by the API (dates are ISO strings over JSON). */
+export interface AuthUserDto {
+  id: string
+  email: string
+  createdAt: string
+}
+
+export interface AuthResponseDto {
+  token: string
+  user: AuthUserDto
+}
+
+export interface ConnectionDto {
+  id: string
+  platform: PlatformCode
+  sessionStatus: SessionState
+  lastSyncedAt: string | null
+  createdAt: string
+}
+
+export interface SyncJobDto {
+  id: string
+  platform: string
+  status: string
+  startedAt: string
+  finishedAt: string | null
+  error: string | null
+}
