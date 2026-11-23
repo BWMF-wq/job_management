@@ -184,7 +184,6 @@ test('courses without a homework module yield nothing; a login page mid-sync is 
 test('built-in registration wires chaoxing into the sync pipeline', () => {
   const registry = new PlatformRegistry()
   registerBuiltInPlatforms(registry)
-  assert.deepEqual(registry.supportedPlatforms(), ['chaoxing', 'icourse163'])
+  assert.deepEqual(registry.supportedPlatforms(), ['chaoxing', 'icourse163', 'educoder'])
   assert.equal(new SyncService(registry).supports('chaoxing'), true)
-  assert.equal(new SyncService(registry).supports('educoder'), false)
 })

@@ -197,9 +197,8 @@ test('a login page mid-sync is a session error; other rpc failures are reported 
 test('built-in registration wires icourse163 into the sync pipeline', () => {
   const registry = new PlatformRegistry()
   registerBuiltInPlatforms(registry)
-  assert.deepEqual(registry.supportedPlatforms(), ['chaoxing', 'icourse163'])
+  assert.deepEqual(registry.supportedPlatforms(), ['chaoxing', 'icourse163', 'educoder'])
   const sync = new SyncService(registry)
   assert.equal(sync.supports('icourse163'), true)
-  assert.equal(sync.supports('educoder'), false)
   assert.ok(registry.create(context(COOKIE)) instanceof Icourse163Adapter)
 })
