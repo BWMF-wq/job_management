@@ -7,6 +7,8 @@ export const ICOURSE_ENDPOINTS = {
   evaluateStatus: '/dwr/call/plaincall/MocEvaluateBean.getEvaluateStatus.dwr',
   cookieRefresh: '/passport/logingate/changeCookie.htm',
   spocCourse: '/spoc/course/',
+  learnedCoursePanel: '/web/j/learnerCourseRpcBean.getMyLearnedCoursePanelList.rpc',
+  learnPage: '/learn/',
 } as const
 
 export const ICOURSE_DEADLINE_FIELDS = [
@@ -16,3 +18,9 @@ export const ICOURSE_DEADLINE_FIELDS = [
   'examEndTime',
   'closeTime',
 ] as const
+
+/** Cookie holding the CSRF key that every web rpc call must echo back as ?csrfKey=. */
+export const ICOURSE_CSRF_COOKIE = 'NTESSTUDYSI'
+
+export const ICOURSE_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
