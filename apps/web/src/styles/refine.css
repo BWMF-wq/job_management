@@ -1,0 +1,77 @@
+/* Visual refinements layered on top of index.css. */
+
+/* Today briefing */
+.today-brief { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 26px; overflow: hidden; color: #fff; background: linear-gradient(118deg, #0c2b3b 0%, #11404f 48%, #33215a 100%); border-radius: 16px; box-shadow: 0 14px 34px #131b2e24; }
+.today-brief::before { content: ''; position: absolute; right: -70px; top: -90px; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, #19c6e640, transparent 70%); pointer-events: none; }
+.today-brief::after { content: ''; position: absolute; inset: 0; background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: 32px 32px; pointer-events: none; }
+.brief-text { position: relative; z-index: 1; min-width: 0; }
+.brief-greeting { color: #9fe3f2; font-family: var(--display); font-size: 13px; font-weight: 500; letter-spacing: .08em; }
+.today-brief p { margin-top: 6px; font-family: var(--display); font-size: 22px; font-weight: 600; line-height: 1.4; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.brief-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.brief-chips span { padding: 3px 11px; color: #dbe7ee; background: #ffffff12; border: 1px solid #ffffff26; border-radius: 999px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.brief-chips [data-tone='warn'] { color: #ffe3ad; background: #f5b94a24; border-color: #f5b94a70; }
+.brief-chips [data-tone='danger'] { color: #ffd0c8; background: #ff7a6a24; border-color: #ff7a6a70; }
+.brief-ring { position: relative; z-index: 1; display: grid; place-items: center; align-content: center; flex-shrink: 0; width: 108px; height: 108px; border-radius: 50%; background: conic-gradient(#5ee0f5 var(--progress, 0deg), #ffffff1f 0); }
+.brief-ring::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: #123749; }
+.brief-ring > * { position: relative; }
+.brief-ring strong { font-family: var(--display); font-size: 28px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.brief-ring small { margin-left: 1px; font-size: 13px; }
+.brief-ring span { margin-top: 5px; color: #b8cfdb; font-size: 12px; }
+
+/* Metrics */
+.metric { display: flex; flex-direction: column; }
+.metric:hover { transform: translateY(-1px); }
+.metric-hint { margin-top: 6px; color: var(--quiet); font-size: 13px; line-height: 1.4; }
+.metric-hint[data-alert] { color: #b42318; font-weight: 500; }
+
+/* Focus card */
+.focus-meter { max-width: 380px; height: 6px; margin-top: 12px; overflow: hidden; background: #f2d5ce; border-radius: 999px; }
+.focus-meter i { display: block; height: 100%; background: linear-gradient(90deg, #b42318, #e07b39); border-radius: inherit; }
+.focus-card[data-urgency='normal'] .focus-meter i { background: linear-gradient(90deg, #00677f, #36a9bd); }
+.focus-queue { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px dashed var(--danger-line); }
+.focus-queue > span { margin-right: 4px; color: var(--quiet); font-size: 13px; }
+.focus-queue button { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 100%; padding: 5px 12px; background: #ffffffb8; border: 1px solid var(--danger-line); border-radius: 999px; }
+.focus-queue button:hover { background: #fff; border-color: var(--danger-ink); }
+.focus-queue strong { min-width: 0; max-width: 280px; overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.focus-queue small { color: var(--danger-ink); font-size: 12px; white-space: nowrap; }
+
+/* Platform identity colours */
+.platform-chaoxing { color: #1d4ed8; background: #e8efff; }
+.platform-mooc { color: #0f766e; background: #dff4ef; }
+.platform-educoder { color: #b45309; background: #fdf0e1; }
+
+/* Task rows carry an urgency stripe */
+.task-row { transition: background-color 160ms, border-color 160ms, box-shadow 160ms; }
+.task-row:hover { border-color: #c8d3e6; }
+.task-row[data-deadline='critical'], .task-row[data-deadline='overdue'] { box-shadow: inset 3px 0 0 #c2412d; }
+.task-row[data-deadline='soon'] { box-shadow: inset 3px 0 0 #d98a1f; }
+.task-row[data-deadline='normal'] { box-shadow: inset 3px 0 0 #7fb8c6; }
+.task-row[data-deadline='unknown'] { box-shadow: inset 3px 0 0 #c9cfdc; }
+
+/* Course cards */
+.course-card { display: flex; flex-direction: column; transition: border-color 160ms, box-shadow 160ms, transform 160ms; }
+.course-card:hover { border-color: #b5d5df; box-shadow: 0 10px 28px #00677f12; transform: translateY(-2px); }
+.course-card h2 { margin-bottom: 8px; }
+.course-next { display: flex; align-items: center; gap: 6px; margin-bottom: 18px; color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; }
+.course-next svg { flex-shrink: 0; }
+.course-next[data-tone='danger'] { color: #b42318; font-weight: 500; }
+.course-card .thin-track { height: 6px; border-radius: 999px; }
+.course-card .thin-track i { background: var(--brand-gradient); border-radius: inherit; }
+.course-card .text-button { margin-top: auto; }
+.course-card .thin-track + .text-button, .course-card .course-progress + .thin-track { margin-bottom: 20px; }
+
+/* Sidebar connection status */
+.sidebar-bottom { margin: auto 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.sync-dot { flex-shrink: 0; width: 8px; height: 8px; background: #c3c9d6; border-radius: 50%; }
+.sync-dot[data-live='true'] { background: #22a06b; box-shadow: 0 0 0 3px #22a06b26; }
+
+@media (max-width: 700px) {
+  .today-brief { flex-direction: column; align-items: flex-start; padding: 18px; }
+  .today-brief p { font-size: 18px; }
+  .brief-ring { align-self: flex-end; width: 88px; height: 88px; margin-top: -8px; }
+  .brief-ring strong { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metric:hover, .course-card:hover { transform: none; }
+}

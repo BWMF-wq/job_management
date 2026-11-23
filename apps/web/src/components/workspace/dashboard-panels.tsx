@@ -1,25 +1,70 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { ArrowRight, ArrowUpRight, BellRing, CalendarDays, Check, CircleHelp, Clock3, KeyRound, Link2, Mail, Plus, ShieldCheck, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Switch } from '../ui/switch'
 import type { PlatformCode, SessionState } from '@deadline/contracts'
-import { getSummary, isHandled, platformMeta, shanghaiDay, weekDays, type Bucket, type Homework, type ReminderPreferences } from '../../features/homework/model'
+import { getDeadlineState, getSummary, isHandled, platformMeta, shanghaiDay, weekDays, type Bucket, type Homework, type ReminderPreferences } from '../../features/homework/model'
 import { apiEnabled, type ConnectionDto } from '../../features/api/client'
 import { useWorkspaceApi } from '../../features/api/use-workspace-api'
 import { useI18n } from '../../i18n/locale'
 import type { MessageKey } from '../../i18n/messages'
 import { PlatformMark } from './primitives'
 
+const SHANGHAI_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' })
+
+function greetingFor(now: number): MessageKey {
+  const hour = Number(SHANGHAI_HOUR.format(now))
+  if (hour < 5) return '夜深了'
+  if (hour < 12) return '早上好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+}
+
+/** One-line briefing that tells the student what to do first, plus overall completion. */
+export function TodayBrief({ items, now }: { items: Homework[]; now: number }) {
+  const { t } = useI18n()
+  const stats = getSummary(items, now)
+  const percent = stats.total ? Math.round(stats.completed / stats.total * 100) : 0
+  const line = stats.remaining === 0 ? t('所有作业都已处理，可以安心休息。')
+    : stats.overdue ? t('有 {count} 项已过截止时间，建议先回看。', { count: stats.overdue })
+    : stats.today ? t('今天有 {count} 项截止，先从最近的一项开始。', { count: stats.today })
+    : stats.urgent ? t('24 小时内有 {count} 项截止。', { count: stats.urgent })
+    : t('近期没有紧急截止，按节奏推进即可。')
+  return <section className="today-brief" aria-label={t('今日概况')}>
+    <div className="brief-text">
+      <span className="brief-greeting">{t(greetingFor(now))}</span>
+      <p>{line}</p>
+      <div className="brief-chips">
+        <span data-tone={stats.today ? 'warn' : undefined}>{t('今天截止 {count}', { count: stats.today })}</span>
+        <span data-tone={stats.overdue ? 'danger' : undefined}>{t('已过截止 {count}', { count: stats.overdue })}</span>
+        <span>{t('待确认 {count}', { count: stats.unknown })}</span>
+      </div>
+    </div>
+    <div className="brief-ring" role="img" aria-label={t('完成度 {percent}%', { percent })} style={{ '--progress': `${percent * 3.6}deg` } as CSSProperties}>
+      <strong>{percent}<small>%</small></strong><span>{t('完成度')}</span>
+    </div>
+  </section>
+}
+
+/** Remaining-time window the focus meter is measured against. */
+const FOCUS_WINDOW_MS = 7 * 86_400_000
+
 export function FocusCard({ items, now, onSelect, onView }: { items: Homework[]; now: number; onSelect: (item: Homework) => void; onView: () => void }) {
   const { t, formatDate, formatTime, relativeDeadline } = useI18n()
-  const next = items.filter(item => !isHandled(item) && item.deadlineUtc && Date.parse(item.deadlineUtc) > now).sort((a, b) => Date.parse(a.deadlineUtc!) - Date.parse(b.deadlineUtc!))[0]
-  return <section className="focus-card">
+  const [next, ...rest] = items.filter(item => !isHandled(item) && item.deadlineUtc && Date.parse(item.deadlineUtc) > now).sort((a, b) => Date.parse(a.deadlineUtc!) - Date.parse(b.deadlineUtc!))
+  const left = next ? Math.min(1, (Date.parse(next.deadlineUtc!) - now) / FOCUS_WINDOW_MS) : 0
+  return <section className="focus-card" data-urgency={next ? getDeadlineState(next, now) : undefined}>
     <div className="focus-content">
       <span className="focus-label"><CalendarDays size={16} aria-hidden="true" />{t('近期截止')}</span>
       <h2>{next ? next.title : t('暂无即将截止的作业')}</h2>
       {next && <p>{next.course} · {t(next.source === 'demo' ? '演示记录' : '本地记录')}</p>}
+      {next && <div className="focus-meter" role="meter" aria-label={t('距截止剩余时间')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(left * 100)}><i style={{ width: `${Math.max(3, left * 100)}%` }} /></div>}
     </div>
     {next && <div className="focus-deadline"><strong>{formatDate(next.deadlineUtc!)} · {formatTime(next.deadlineUtc!)}</strong><span>{relativeDeadline(next.deadlineUtc, now)}</span></div>}
     <button className="button button-quiet" onClick={() => next ? onSelect(next) : onView()}>{t(next ? '查看作业' : '查看全部')}<ArrowUpRight size={16} aria-hidden="true" /></button>
+    {rest.length > 0 && <div className="focus-queue">
+      <span>{t('随后')}</span>
+      {rest.slice(0, 2).map(item => <button key={item.id} aria-label={t('下一项：{title}', { title: item.title })} onClick={() => onSelect(item)}><strong>{item.title}</strong><small>{relativeDeadline(item.deadlineUtc, now)}</small></button>)}
+    </div>}
   </section>
 }
 
@@ -27,12 +72,12 @@ export function Metrics({ items, now, onFilter }: { items: Homework[]; now: numb
   const { t } = useI18n()
   const stats = getSummary(items, now)
   const metrics = [
-    { label: '待处理作业' as const, value: stats.remaining, bucket: 'active' as const, icon: CalendarDays, className: '' },
-    { label: '24 小时内' as const, value: stats.urgent, bucket: 'urgent' as const, icon: Clock3, className: 'metric-urgent' },
-    { label: '信息待确认' as const, value: stats.unknown, bucket: 'unknown' as const, icon: CircleHelp, className: '' },
-    { label: '已处理 / 已交' as const, value: stats.completed, bucket: 'completed' as const, icon: Check, className: '' },
+    { label: '待处理作业' as const, value: stats.remaining, bucket: 'active' as const, icon: CalendarDays, className: '', hint: t('{count} 项今天截止', { count: stats.today }), alert: false },
+    { label: '24 小时内' as const, value: stats.urgent, bucket: 'urgent' as const, icon: Clock3, className: 'metric-urgent', hint: stats.critical ? t('{count} 项不足 2 小时', { count: stats.critical }) : t('暂无更紧急的'), alert: stats.critical > 0 },
+    { label: '信息待确认' as const, value: stats.unknown, bucket: 'unknown' as const, icon: CircleHelp, className: '', hint: t('缺少截止时间或状态'), alert: false },
+    { label: '已处理 / 已交' as const, value: stats.completed, bucket: 'completed' as const, icon: Check, className: '', hint: t('共 {count} 项', { count: stats.total }), alert: false },
   ]
-  return <section className="metrics" aria-label={t('作业统计')}>{metrics.map(metric => <button key={metric.label} className={`metric ${metric.className}`} onClick={() => onFilter(metric.bucket)} aria-label={t('筛选{label}', { label: t(metric.label) })}><span className="metric-label">{t(metric.label)}<metric.icon size={18} aria-hidden="true" /></span><strong>{metric.value}</strong></button>)}</section>
+  return <section className="metrics" aria-label={t('作业统计')}>{metrics.map(metric => <button key={metric.label} className={`metric ${metric.className}`} onClick={() => onFilter(metric.bucket)} aria-label={t('筛选{label}', { label: t(metric.label) })}><span className="metric-label">{t(metric.label)}<metric.icon size={18} aria-hidden="true" /></span><strong>{metric.value}</strong><small className="metric-hint" data-alert={metric.alert || undefined}>{metric.hint}</small></button>)}</section>
 }
 
 export function WeekRhythm({ items, now, onDay }: { items: Homework[]; now: number; onDay: (day: string) => void }) {

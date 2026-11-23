@@ -15,10 +15,12 @@ interface Props {
   page: Page
   onNavigate: (page: Page) => void
   remaining: number
+  /** Short sync/connection summary shown at the foot of the sidebar. */
+  status?: ReactNode
   children: ReactNode
 }
 
-export function WorkspaceLayout({ page, onNavigate, remaining, children }: Props) {
+export function WorkspaceLayout({ page, onNavigate, remaining, status, children }: Props) {
   const { locale, setLocale, t } = useI18n()
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const authOpener = useRef<HTMLElement | null>(null)
@@ -46,7 +48,7 @@ export function WorkspaceLayout({ page, onNavigate, remaining, children }: Props
           <Icon size={18} strokeWidth={1.7} /><span>{t(label)}</span>{id === 'homeworks' && <span className="nav-count" aria-hidden="true">{remaining}</span>}
         </button>)}
       </nav>
-      <div className="sidebar-bottom">{t('本地工作台')}</div>
+      <div className="sidebar-bottom">{status ?? t('本地工作台')}</div>
     </aside>
     <div className="workspace-main">
       <header className="workspace-topbar">

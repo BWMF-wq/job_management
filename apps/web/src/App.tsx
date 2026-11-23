@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowUpRight, CheckCircle2, Info, Plus, RefreshCw, X } from 'lucide-react'
 import { WorkspaceLayout, type Page } from './components/workspace/layout'
-import { FocusCard, Metrics, WeekRhythm, PlatformPanel, ReminderPanel, DisplaySettings } from './components/workspace/dashboard-panels'
+import { FocusCard, Metrics, WeekRhythm, PlatformPanel, ReminderPanel, DisplaySettings, TodayBrief } from './components/workspace/dashboard-panels'
 import { TaskBrowser } from './components/workspace/task-browser'
 import { CourseCards } from './components/workspace/homework-list'
 import { AddHomeworkDialog, HomeworkDetails } from './components/workspace/homework-dialogs'
@@ -104,7 +104,9 @@ function WorkspaceApp() {
 
   const browser = <TaskBrowser items={items} now={now} filters={filters} onFilters={setFilters} view={view} onView={setView} onSelect={openDetails} onToggle={handleToggle} onAdd={openAdd} overview={page === 'overview'} />
 
-  return <WorkspaceLayout page={page} onNavigate={setPage} remaining={stats.remaining}>
+  const sidebarStatus = <><i className="sync-dot" data-live={api.enabled && connectedCount > 0 ? 'true' : undefined} aria-hidden="true" /><span>{connectionSummary}</span></>
+
+  return <WorkspaceLayout page={page} onNavigate={setPage} remaining={stats.remaining} status={sidebarStatus}>
     <div className="page-intro">
       <h1 ref={mainHeading} tabIndex={-1}>{t(pageTitles[page])}</h1>
       <div className="page-tools">
@@ -125,6 +127,7 @@ function WorkspaceApp() {
     {notice && <div className="workspace-toast" role="status"><CheckCircle2 size={17} /><span>{t(notice)}</span><button aria-label={t('关闭提示')} onClick={() => setNotice('')}><X size={16} /></button></div>}
     <div className="page-body" key={page}>
       {page === 'overview' && <div className="dashboard-grid">
+        <TodayBrief items={items} now={now} />
         <Metrics items={items} now={now} onFilter={bucket => openTasks({ bucket })} />
         <FocusCard items={items} now={now} onSelect={openDetails} onView={() => openTasks({})} />
         {browser}
@@ -135,7 +138,7 @@ function WorkspaceApp() {
         </aside>
       </div>}
       {page === 'homeworks' && <><Metrics items={items} now={now} onFilter={bucket => setFilters({ bucket })} />{browser}</>}
-      {page === 'courses' && (items.length ? <CourseCards items={items} onCourse={(course, platform) => openTasks({ course, platform })} /> : <section className="panel"><EmptyState onAdd={openAdd} /></section>)}
+      {page === 'courses' && (items.length ? <CourseCards items={items} now={now} onCourse={(course, platform) => openTasks({ course, platform })} /> : <section className="panel"><EmptyState onAdd={openAdd} /></section>)}
       {page === 'logs' && <div className="settings-grid">
         <section className="panel sync-panel">
           <div className="panel-heading"><h2>{t('同步日志')}</h2><span className="soft-tag">{t('{count} 次平台同步', { count: api.jobs.length })}</span>
