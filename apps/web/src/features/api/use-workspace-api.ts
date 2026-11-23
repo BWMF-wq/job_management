@@ -10,6 +10,7 @@ import {
   listSyncJobs,
   removeConnection,
   triggerSync,
+  updateConnection,
   type ConnectionDto,
   type SyncJobDto,
 } from './client'
@@ -22,6 +23,8 @@ export interface WorkspaceApiValue {
   busy: boolean
   refresh: () => Promise<void>
   connect: (platform: PlatformCode, credential: string) => Promise<boolean>
+  /** Replaces a connection's credential, then checks the session again. */
+  reauth: (id: string, credential: string) => Promise<boolean>
   disconnect: (id: string) => Promise<boolean>
   check: (id: string) => Promise<boolean>
   /** Resolves to this run's jobs (one per connection), or null when the request failed. */
@@ -65,7 +68,15 @@ function useWorkspaceApiState(): WorkspaceApiValue {
   }
 
   const connect = useCallback((platform: PlatformCode, credential: string) => run(async () => {
-    await addConnection(platform, credential)
+    const { connection } = await addConnection(platform, credential)
+    // The connection is saved either way; a failed check just leaves its state unknown.
+    await checkConnection(connection.id).catch(() => undefined)
+    await refresh()
+  }), [refresh])
+
+  const reauth = useCallback((id: string, credential: string) => run(async () => {
+    await updateConnection(id, credential)
+    await checkConnection(id).catch(() => undefined)
     await refresh()
   }), [refresh])
 
@@ -89,8 +100,8 @@ function useWorkspaceApiState(): WorkspaceApiValue {
   }, [refresh])
 
   return useMemo(
-    () => ({ enabled, connections, jobs, error, busy, refresh, connect, disconnect, check, sync }),
-    [enabled, connections, jobs, error, busy, refresh, connect, disconnect, check, sync],
+    () => ({ enabled, connections, jobs, error, busy, refresh, connect, reauth, disconnect, check, sync }),
+    [enabled, connections, jobs, error, busy, refresh, connect, reauth, disconnect, check, sync],
   )
 }
 

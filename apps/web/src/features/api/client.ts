@@ -133,6 +133,13 @@ export function removeConnection(id: string) {
   return request<{ ok: true }>(`/connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+export function updateConnection(id: string, credential: string) {
+  return request<{ connection: ConnectionDto }>(`/connections/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ credential }),
+  })
+}
+
 export function checkConnection(id: string) {
   return post<{ sessionStatus: ConnectionDto['sessionStatus'] }>(`/connections/${encodeURIComponent(id)}/check`)
 }

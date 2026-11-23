@@ -129,6 +129,26 @@ test('connection CRUD is user-isolated and never exposes the credential', async 
   assert.equal((await service.list('user-1')).length, 0)
 })
 
+test('updating a credential is user-scoped, re-encrypts it and resets the session state', async () => {
+  const { connections: service, stored } = setup()
+  const created = await service.create('user-1', 'chaoxing', 'old-secret')
+  stored[0].sessionStatus = 'expired'
+  const before = stored[0].encryptedCredential
+
+  await assert.rejects(
+    service.updateCredential('user-2', created.id, 'x'),
+    (error: unknown) => error instanceof NotFoundException,
+  )
+  assert.equal(stored[0].encryptedCredential, before)
+  assert.equal(stored[0].sessionStatus, 'expired')
+
+  const updated = await service.updateCredential('user-1', created.id, 'new-secret')
+  assert.equal(updated.sessionStatus, 'unknown')
+  assert.ok(!JSON.stringify(updated).includes('new-secret'))
+  assert.notEqual(stored[0].encryptedCredential, before)
+  assert.notEqual(stored[0].encryptedCredential, 'new-secret')
+})
+
 test('check returns unknown for unregistered platforms and persists the result', async () => {
   const { connections: service, stored } = setup()
 

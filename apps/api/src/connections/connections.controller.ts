@@ -4,13 +4,14 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Req,
   UseGuards,
 } from '@nestjs/common'
 import { AuthGuard, AuthenticatedRequest } from '../auth/auth.guard'
 import { ConnectionsService } from './connections.service'
-import { CreateConnectionDto } from './dto'
+import { CreateConnectionDto, UpdateConnectionDto } from './dto'
 
 @Controller('connections')
 @UseGuards(AuthGuard)
@@ -31,6 +32,11 @@ export class ConnectionsController {
   async remove(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
     await this.connections.remove(request.user!.id, id)
     return { ok: true }
+  }
+
+  @Patch(':id')
+  async update(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() body: UpdateConnectionDto) {
+    return { connection: await this.connections.updateCredential(request.user!.id, id, body.credential) }
   }
 
   @Post(':id/check')

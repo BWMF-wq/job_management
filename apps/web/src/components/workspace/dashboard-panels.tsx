@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, ArrowUpRight, BellRing, CalendarDays, Check, CircleHelp, Clock3, Link2, Mail, Plus, ShieldCheck, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BellRing, CalendarDays, Check, CircleHelp, Clock3, KeyRound, Link2, Mail, Plus, ShieldCheck, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Switch } from '../ui/switch'
-import type { PlatformCode } from '@deadline/contracts'
+import type { PlatformCode, SessionState } from '@deadline/contracts'
 import { getSummary, isHandled, platformMeta, shanghaiDay, weekDays, type Bucket, type Homework, type ReminderPreferences } from '../../features/homework/model'
 import { apiEnabled, type ConnectionDto } from '../../features/api/client'
 import { useWorkspaceApi } from '../../features/api/use-workspace-api'
 import { useI18n } from '../../i18n/locale'
+import type { MessageKey } from '../../i18n/messages'
 import { PlatformMark } from './primitives'
 
 export function FocusCard({ items, now, onSelect, onView }: { items: Homework[]; now: number; onSelect: (item: Homework) => void; onView: () => void }) {
@@ -48,20 +49,52 @@ export function WeekRhythm({ items, now, onDay }: { items: Homework[]; now: numb
   </section>
 }
 
+const STATUS_LABEL: Record<SessionState, MessageKey> = {
+  valid: '连接有效',
+  expired: '登录已过期',
+  captcha: '需要验证码',
+  unknown: '待检查',
+}
+
+const STATUS_HINT: Partial<Record<SessionState, MessageKey>> = {
+  expired: '登录已过期，请更新凭证后重新检查。',
+  captcha: '平台要求验证码，请在浏览器登录后改用 Cookie 凭证。',
+}
+
+const CREDENTIAL_HINT: Record<PlatformCode, MessageKey> = {
+  chaoxing: '手机号:密码，或浏览器 Cookie',
+  icourse163: '浏览器 Cookie（需包含 NTESSTUDYSI）',
+  educoder: '浏览器 Cookie',
+}
+
+interface CredentialTarget {
+  platform: PlatformCode
+  /** Set when replacing the credential of an existing connection. */
+  connectionId?: string
+}
+
 export function PlatformPanel({ onLogs, connections = [], enabled = false }: { onLogs: () => void; connections?: ConnectionDto[]; enabled?: boolean }) {
   const { t } = useI18n()
   const api = useWorkspaceApi()
-  const [adding, setAdding] = useState<PlatformCode | null>(null)
+  const [target, setTarget] = useState<CredentialTarget | null>(null)
   const [credential, setCredential] = useState('')
   const [formError, setFormError] = useState('')
   const live = enabled && apiEnabled()
 
+  function open(next: CredentialTarget) {
+    setTarget(next)
+    setCredential('')
+    setFormError('')
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!adding) return
+    if (!target) return
     setFormError('')
-    const ok = await api.connect(adding, credential)
-    if (ok) { setAdding(null); setCredential('') }
+    const ok = target.connectionId
+      ? await api.reauth(target.connectionId, credential)
+      : await api.connect(target.platform, credential)
+    if (ok) { setTarget(null); setCredential('') }
     else setFormError(api.error || t('连接失败，请稍后重试。'))
   }
 
@@ -70,24 +103,30 @@ export function PlatformPanel({ onLogs, connections = [], enabled = false }: { o
     <div className="platform-list">{Object.entries(platformMeta).map(([key, meta]) => {
       const platform = key as PlatformCode
       const connection = live ? connections.find(item => item.platform === platform) : undefined
-      return <div className="platform-row" key={key}>
-        <PlatformMark platform={key as Homework['platform']} /><strong>{t(meta.label)}</strong>
-        <span className="connection-state" data-status={connection?.sessionStatus}>
-          {t(connection ? `状态：${connection.sessionStatus}` : '未接入')}
-        </span>
-        {live && (connection
-          ? <span className="platform-actions">
-              <button aria-label={t('检查连接')} title={t('检查连接')} disabled={api.busy} onClick={() => void api.check(connection.id)}><Check size={15} /></button>
-              <button aria-label={t('删除连接')} title={t('删除连接')} disabled={api.busy} onClick={() => void api.disconnect(connection.id)}><Trash2 size={15} /></button>
-            </span>
-          : <button className="platform-add" aria-label={t('添加连接')} title={t('添加连接')} onClick={() => { setAdding(platform); setCredential(''); setFormError('') }}><Plus size={15} /></button>)}
+      const hint = connection ? STATUS_HINT[connection.sessionStatus] : undefined
+      return <div key={key}>
+        <div className="platform-row">
+          <PlatformMark platform={key as Homework['platform']} /><strong>{t(meta.label)}</strong>
+          <span className="connection-state" data-status={connection?.sessionStatus}>
+            {t(connection ? STATUS_LABEL[connection.sessionStatus] : '未接入')}
+          </span>
+          {live && (connection
+            ? <span className="platform-actions">
+                <button aria-label={t('检查连接')} title={t('检查连接')} disabled={api.busy} onClick={() => void api.check(connection.id)}><Check size={15} /></button>
+                <button aria-label={t('更新凭证')} title={t('更新凭证')} disabled={api.busy} onClick={() => open({ platform, connectionId: connection.id })}><KeyRound size={15} /></button>
+                <button aria-label={t('删除连接')} title={t('删除连接')} disabled={api.busy} onClick={() => void api.disconnect(connection.id)}><Trash2 size={15} /></button>
+              </span>
+            : <button className="platform-add" aria-label={t('添加连接')} title={t('添加连接')} onClick={() => open({ platform })}><Plus size={15} /></button>)}
+        </div>
+        {hint && <p className="connection-hint" role="status">{t(hint)}</p>}
       </div>
     })}</div>
-    {live && adding && <form className="connection-form" onSubmit={submit}>
+    {live && target && <form className="connection-form" onSubmit={submit}>
       <label htmlFor="connection-credential">{t('平台凭证')}</label>
-      <input id="connection-credential" type="password" autoComplete="off" value={credential} onChange={event => setCredential(event.target.value)} placeholder={t('输入 Cookie 或访问凭证')} required autoFocus />
+      <input id="connection-credential" type="password" autoComplete="off" value={credential} onChange={event => setCredential(event.target.value)} placeholder={t(CREDENTIAL_HINT[target.platform])} aria-describedby="connection-credential-hint" required autoFocus />
+      <p id="connection-credential-hint" className="form-hint">{t(CREDENTIAL_HINT[target.platform])} · {t('凭证加密保存在服务器，不会显示或回传。')}</p>
       {formError && <p className="form-error" role="alert">{formError}</p>}
-      <div className="connection-form-actions"><button type="button" className="button button-quiet compact" onClick={() => setAdding(null)}>{t('取消')}</button><button type="submit" className="button button-primary compact" disabled={api.busy}>{t('保存连接')}</button></div>
+      <div className="connection-form-actions"><button type="button" className="button button-quiet compact" onClick={() => setTarget(null)}>{t('取消')}</button><button type="submit" className="button button-primary compact" disabled={api.busy}>{t('保存连接')}</button></div>
     </form>}
     {api.error && live && <p className="form-error" role="alert">{api.error}</p>}
     <button className="panel-link" onClick={onLogs}>{t('查看接入与同步状态')}<ArrowRight size={16} aria-hidden="true" /></button>

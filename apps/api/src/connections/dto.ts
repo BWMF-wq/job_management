@@ -11,3 +11,9 @@ export class CreateConnectionDto {
   @MinLength(1)
   credential!: string
 }
+
+export class UpdateConnectionDto {
+  @IsString()
+  @MinLength(1)
+  credential!: string
+}

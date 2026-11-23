@@ -179,6 +179,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .platform-row .connection-state { margin-left: auto; }
 .connection-state[data-status='valid'] { color: #176b3a; border-color: #9bd4ae; background: #edf9f1; }
 .connection-state[data-status='expired'], .connection-state[data-status='captcha'] { color: #9a6700; border-color: #e8cf95; background: #fff8e8; }
+.connection-hint { margin: 2px 0 8px; padding-left: 40px; color: #9a6700; font-size: 13px; line-height: 1.5; }
+.connection-form .form-hint { margin-top: 6px; color: var(--quiet); font-size: 13px; line-height: 1.5; }
 .platform-actions, .platform-add { display: inline-flex; align-items: center; gap: 4px; }
 .platform-actions button, .platform-add { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 7px; color: var(--action); background: var(--surface); }
 .platform-actions button:hover:not(:disabled), .platform-add:hover { border-color: var(--action); background: var(--surface-muted); }

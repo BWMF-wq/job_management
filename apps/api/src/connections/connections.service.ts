@@ -66,6 +66,19 @@ export class ConnectionsService {
     if (result.count === 0) throw new NotFoundException('Connection not found')
   }
 
+  /** Replaces the stored credential; the old session state no longer applies, so it resets to unknown. */
+  async updateCredential(userId: string, id: string, credential: string): Promise<ConnectionView> {
+    const connection = await this.prisma.platformConnection.findFirst({
+      where: { id, userId },
+    })
+    if (!connection) throw new NotFoundException('Connection not found')
+    const updated = await this.prisma.platformConnection.update({
+      where: { id: connection.id },
+      data: { encryptedCredential: encryptCredential(credential), sessionStatus: 'unknown' },
+    })
+    return toView(updated)
+  }
+
   async check(userId: string, id: string): Promise<{ sessionStatus: SessionState }> {
     const connection = await this.prisma.platformConnection.findFirst({
       where: { id, userId },

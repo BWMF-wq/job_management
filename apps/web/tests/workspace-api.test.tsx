@@ -62,7 +62,7 @@ it('API 模式：登录成功后显示账号，并能查看连接与同步日志
   await user.click(within(dialog).getByRole('button', { name: '登录', exact: true }))
 
   expect(await screen.findByText('已登录：student@example.com')).toBeTruthy()
-  expect(await screen.findByText('状态：unknown')).toBeTruthy()
+  expect(await screen.findByText('待检查')).toBeTruthy()
   expect(calls).toContain('POST /auth/login')
   expect(calls).toContain('GET /connections')
 
@@ -125,4 +125,49 @@ it('API 模式：登录失败显示服务端错误且不伪造登录态', async 
 
   expect(await within(dialog).findByRole('alert')).toHaveProperty('textContent', '邮箱或密码不正确')
   expect(screen.queryByText(/已登录/)).toBeNull()
+})
+
+it('API 模式：登录过期的连接给出提示，更新凭证后重新检查并显示有效', async () => {
+  const calls: string[] = []
+  const bodies: Record<string, unknown> = {}
+  const connection = {
+    id: 'conn-1', platform: 'chaoxing', sessionStatus: 'expired', lastSyncedAt: null, createdAt: '2026-11-22T00:00:00Z',
+  }
+  mockApi((path, init) => {
+    const method = init?.method ?? 'GET'
+    calls.push(`${method} ${path}`)
+    if (init?.body) bodies[`${method} ${path}`] = JSON.parse(String(init.body))
+    if (path === '/auth/me') return json({ message: 'unauthorized' }, false, 401)
+    if (path === '/auth/login') return json({ token: 'tok', user: { id: 'u1', email: 'student@example.com', createdAt: '2026-11-22T00:00:00Z' } })
+    if (path === '/connections') return json({ connections: [connection] })
+    if (path === '/sync-jobs') return json({ jobs: [] })
+    if (path === '/connections/conn-1' && method === 'PATCH') { connection.sessionStatus = 'unknown'; return json({ connection }) }
+    if (path === '/connections/conn-1/check') { connection.sessionStatus = 'valid'; return json({ sessionStatus: 'valid' }) }
+    return json({}, false, 404)
+  })
+
+  const { default: App } = await import('../src/App')
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '登录', exact: true }))
+  const dialog = screen.getByRole('dialog', { name: '登录课序' })
+  await user.type(within(dialog).getByLabelText('邮箱'), 'student@example.com')
+  await user.type(within(dialog).getByLabelText('密码', { exact: true }), 'password')
+  await user.click(within(dialog).getByRole('button', { name: '登录', exact: true }))
+
+  expect(await screen.findByText('登录已过期')).toBeTruthy()
+  expect(screen.getByText('登录已过期，请更新凭证后重新检查。')).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: '更新凭证' }))
+  const input = screen.getByLabelText('平台凭证')
+  expect(input.getAttribute('placeholder')).toBe('手机号:密码，或浏览器 Cookie')
+  await user.type(input, 'demo-account:demo-phrase')
+  await user.click(screen.getByRole('button', { name: '保存连接' }))
+
+  expect(await screen.findByText('连接有效')).toBeTruthy()
+  expect(calls).toContain('PATCH /connections/conn-1')
+  expect(calls).toContain('POST /connections/conn-1/check')
+  expect(bodies['PATCH /connections/conn-1']).toEqual({ credential: 'demo-account:demo-phrase' })
+  expect(screen.queryByText('登录已过期，请更新凭证后重新检查。')).toBeNull()
+  expect(screen.queryByLabelText('平台凭证')).toBeNull()
 })
