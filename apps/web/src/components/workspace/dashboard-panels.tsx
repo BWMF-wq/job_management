@@ -73,7 +73,7 @@ interface CredentialTarget {
   connectionId?: string
 }
 
-export function PlatformPanel({ onLogs, connections = [], enabled = false }: { onLogs: () => void; connections?: ConnectionDto[]; enabled?: boolean }) {
+export function PlatformPanel({ onLogs, connections = [], enabled = false }: { onLogs?: () => void; connections?: ConnectionDto[]; enabled?: boolean }) {
   const { t } = useI18n()
   const api = useWorkspaceApi()
   const [target, setTarget] = useState<CredentialTarget | null>(null)
@@ -129,7 +129,7 @@ export function PlatformPanel({ onLogs, connections = [], enabled = false }: { o
       <div className="connection-form-actions"><button type="button" className="button button-quiet compact" onClick={() => setTarget(null)}>{t('取消')}</button><button type="submit" className="button button-primary compact" disabled={api.busy}>{t('保存连接')}</button></div>
     </form>}
     {api.error && live && <p className="form-error" role="alert">{api.error}</p>}
-    <button className="panel-link" onClick={onLogs}>{t('查看接入与同步状态')}<ArrowRight size={16} aria-hidden="true" /></button>
+    {onLogs && <button className="panel-link" onClick={onLogs}>{t('查看接入与同步状态')}<ArrowRight size={16} aria-hidden="true" /></button>}
   </section>
 }
 
@@ -150,5 +150,8 @@ export function ReminderPanel({ preferences, onChange, full = false }: { prefere
 
 export function DisplaySettings({ showDemo, onChange }: { showDemo: boolean; onChange: (value: boolean) => void }) {
   const { t } = useI18n()
-  return <section className="panel full-panel"><div className="panel-heading"><h2><SlidersHorizontal size={18} />{t('工作台显示')}</h2></div><div className="display-option"><div><label htmlFor="show-demo">{t('显示演示数据')}</label><p>{t('用于体验页面与交互。关闭后只显示你的本地记录，不会删除任何内容。')}</p></div><Switch id="show-demo" aria-label={t('显示演示数据')} checked={showDemo} onCheckedChange={onChange} /></div><div className="privacy-note"><span className="privacy-mark"><ShieldCheck size={22} /></span><div><strong>{t('数据与设备边界')}</strong><p>{t('本地记录与偏好保存在当前浏览器中，清理浏览器数据会一并移除。当前未接收或保存任何平台密码、Cookie，也尚未实现邮箱验证。')}</p></div></div></section>
+  const privacy: MessageKey = apiEnabled()
+    ? '本地记录与偏好保存在当前浏览器中，清理浏览器数据会一并移除。平台凭证加密保存在同步服务器上，不会显示或回传；邮箱验证尚未实现。'
+    : '本地记录与偏好保存在当前浏览器中，清理浏览器数据会一并移除。当前未连接同步服务，不会接收或保存平台凭证。'
+  return <section className="panel full-panel"><div className="panel-heading"><h2><SlidersHorizontal size={18} />{t('工作台显示')}</h2></div><div className="display-option"><div><label htmlFor="show-demo">{t('显示演示数据')}</label><p>{t('用于体验页面与交互。关闭后只显示你的本地记录，不会删除任何内容。')}</p></div><Switch id="show-demo" aria-label={t('显示演示数据')} checked={showDemo} onCheckedChange={onChange} /></div><div className="privacy-note"><span className="privacy-mark"><ShieldCheck size={22} /></span><div><strong>{t('数据与设备边界')}</strong><p>{t(privacy)}</p></div></div></section>
 }

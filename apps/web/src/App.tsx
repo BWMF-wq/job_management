@@ -75,6 +75,10 @@ function WorkspaceApp() {
   const selected = state.homeworks.find(item => item.id === selectedId) ?? null
   const stats = getSummary(items, now)
   const demoCount = items.filter(item => item.source === 'demo').length
+  const connectedCount = api.connections.length
+  const connectionSummary = !api.enabled
+    ? t('未连接同步服务')
+    : connectedCount ? t('已连接 {count} 个平台', { count: connectedCount }) : t('尚未添加平台连接')
 
   function openTasks(next: HomeworkFilters) { setPage('homeworks'); setFilters(next); setView('list') }
   async function save(item: Homework) {
@@ -114,7 +118,7 @@ function WorkspaceApp() {
       <button onClick={signOut}>{t('退出登录')}</button>
     </div>}
     <div className="data-notice">
-      <Info size={16} /><span>{demoCount ? t('{count} 条演示记录 · 教育平台尚未接入', { count: demoCount }) : t('本地记录 · 教育平台尚未接入')}</span>
+      <Info size={16} /><span>{demoCount ? t('{count} 条演示记录', { count: demoCount }) : t('本地记录')} · {connectionSummary}</span>
       <button onClick={() => setPage('settings')}>{t('显示设置')}<ArrowUpRight size={14} /></button>
     </div>
     {error && <div className="storage-error" role="alert">{tt(error)}</div>}
@@ -147,10 +151,10 @@ function WorkspaceApp() {
             : <div className="sync-empty">
                 <span className="empty-icon"><RefreshCw size={28} strokeWidth={1.5} /></span>
                 <h3>{t('暂无同步记录')}</h3>
-                <p>{t(api.enabled ? '点击发起同步后，这里会显示平台同步结果。' : '教育平台尚未接入，演示与本地记录不属于平台同步数据。')}</p>
+                <p>{t(api.enabled ? '点击发起同步后，这里会显示平台同步结果。' : '未连接同步服务，演示与本地记录不属于平台同步数据。')}</p>
               </div>}
         </section>
-        <PlatformPanel onLogs={() => setNotice('学习通、MOOC 和头歌的真实平台连接均尚未接入。')} connections={api.connections} enabled={api.enabled} />
+        <PlatformPanel connections={api.connections} enabled={api.enabled} />
       </div>}
       {page === 'settings' && <div className="settings-grid"><DisplaySettings showDemo={state.showDemo} onChange={setShowDemo} /><ReminderPanel preferences={state.reminders} onChange={setReminder} full /></div>}
     </div>
