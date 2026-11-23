@@ -14,6 +14,6 @@ export class SyncJobsController {
 
   @Post('sync')
   async run(@Req() request: AuthenticatedRequest) {
-    return { job: await this.jobs.run(request.user!.id) }
+    return { jobs: await this.jobs.run(request.user!.id) }
   }
 }

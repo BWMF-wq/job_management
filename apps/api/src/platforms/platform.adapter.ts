@@ -5,6 +5,8 @@ export interface PlatformConnectionContext {
   userId: string
   connectionId: string
   platform: PlatformCode
+  /** Decrypted platform credential; present only when a run must talk to the platform. Never log it. */
+  credential?: string
 }
 
 // Factories must create fresh clients; session state belongs to that connection only.

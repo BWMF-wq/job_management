@@ -271,6 +271,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .sync-status { padding: 2px 7px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
 .sync-status[data-status='completed'] { color: #176b3a; border-color: #9bd4ae; background: #edf9f1; }
 .sync-status[data-status='failed'] { color: #b42318; border-color: #edbfbf; background: #fff2f2; }
+.sync-status[data-status='skipped'] { color: #7a4d00; border-color: #e8cf9a; background: #fff8e8; }
+.sync-status[data-status='running'] { color: #1d4f91; border-color: #b7cdee; background: #f0f5fd; }
 .sync-platform { color: var(--quiet); }
 .sync-error { flex-basis: 100%; color: #b42318; }
 .empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 16px; background: var(--surface-muted); border-radius: 12px; color: var(--action); }

@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import type { PlatformCode, SessionState } from '@deadline/contracts'
 import { PrismaService } from '../prisma/prisma.service'
 import { SyncService } from '../sync/sync.service'
-import { encryptCredential } from '../auth/crypto.util'
+import { decryptCredential, encryptCredential } from '../auth/crypto.util'
 
 export interface ConnectionView {
   id: string
@@ -76,6 +76,9 @@ export class ConnectionsService {
       userId,
       connectionId: connection.id,
       platform: connection.platform as PlatformCode,
+      credential: connection.encryptedCredential
+        ? decryptCredential(connection.encryptedCredential) ?? undefined
+        : undefined,
     })
     await this.prisma.platformConnection.update({
       where: { id: connection.id },

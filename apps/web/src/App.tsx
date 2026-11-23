@@ -12,6 +12,22 @@ import { AuthProvider, useAuth } from './features/api/auth-context'
 import { useWorkspaceApi, WorkspaceApiProvider } from './features/api/use-workspace-api'
 import { LocaleProvider, useI18n } from './i18n/locale'
 import type { MessageKey } from './i18n/messages'
+import type { SyncJobDto } from './features/api/client'
+
+const syncStatusText: Record<string, MessageKey> = {
+  completed: '同步成功',
+  failed: '同步失败',
+  skipped: '已跳过',
+  running: '同步中',
+}
+
+/** Summarise a sync run honestly: only call it done when every connection actually synced. */
+function syncNotice(jobs: SyncJobDto[]): MessageKey {
+  if (jobs.length === 0) return '没有可同步的平台连接，请先添加连接。'
+  const completed = jobs.filter(job => job.status === 'completed').length
+  if (completed === jobs.length) return '同步任务已完成。'
+  return completed > 0 ? '部分平台未同步成功，详情见同步日志。' : '本次同步没有拉取到平台数据，详情见同步日志。'
+}
 
 const pageTitles: Record<Page, MessageKey> = {
   overview: '学习总览',
@@ -75,8 +91,8 @@ function WorkspaceApp() {
   async function sync() {
     setPage('logs')
     if (api.enabled) {
-      const ok = await api.sync()
-      setNotice(ok ? '同步任务已完成。' : '')
+      const jobs = await api.sync()
+      setNotice(jobs ? syncNotice(jobs) : '')
       return
     }
     setNotice('尚未绑定平台，本次没有发起同步请求。')
@@ -123,10 +139,10 @@ function WorkspaceApp() {
           </div>
           {api.enabled && api.jobs.length > 0
             ? <ul className="sync-list">{api.jobs.map(job => <li key={job.id}>
-                <span className="sync-status" data-status={job.status}>{job.status}</span>
+                <span className="sync-status" data-status={job.status}>{tt(syncStatusText[job.status] ?? job.status)}</span>
                 <span className="sync-platform">{job.platform}</span>
                 <time>{formatDate(job.startedAt)} {formatWeekday(job.startedAt, 'short')}</time>
-                {job.error && <span className="sync-error">{job.error}</span>}
+                {job.error && <span className="sync-error">{tt(job.error)}</span>}
               </li>)}</ul>
             : <div className="sync-empty">
                 <span className="empty-icon"><RefreshCw size={28} strokeWidth={1.5} /></span>

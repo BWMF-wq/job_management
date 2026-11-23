@@ -142,5 +142,5 @@ export function listSyncJobs() {
 }
 
 export function triggerSync() {
-  return post<{ job: SyncJobDto }>('/sync')
+  return post<{ jobs: SyncJobDto[] }>('/sync')
 }

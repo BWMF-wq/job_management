@@ -47,7 +47,7 @@ it('API 模式：登录成功后显示账号，并能查看连接与同步日志
       { id: 'job-1', platform: 'chaoxing', status: 'completed', startedAt: '2026-11-22T00:00:00Z', finishedAt: '2026-11-22T00:00:01Z', error: null },
       ...(synced ? [{ id: 'job-2', platform: 'chaoxing', status: 'completed', startedAt: '2026-11-22T01:00:00Z', finishedAt: '2026-11-22T01:00:01Z', error: null }] : []),
     ] })
-    if (path === '/sync') { synced = true; return json({ job: { id: 'job-2', platform: 'chaoxing', status: 'completed', startedAt: '2026-11-22T01:00:00Z', finishedAt: '2026-11-22T01:00:01Z', error: null } }) }
+    if (path === '/sync') { synced = true; return json({ jobs: [{ id: 'job-2', platform: 'chaoxing', status: 'completed', startedAt: '2026-11-22T01:00:00Z', finishedAt: '2026-11-22T01:00:01Z', error: null }] }) }
     return json({}, false, 404)
   })
 
@@ -71,6 +71,40 @@ it('API 模式：登录成功后显示账号，并能查看连接与同步日志
   await user.click(screen.getByRole('button', { name: '发起同步' }))
   await waitFor(() => expect(calls.filter(call => call === 'POST /sync').length).toBe(1))
   expect(await screen.findByText('2 次平台同步')).toBeTruthy()
+  expect(await screen.findByText('同步任务已完成。')).toBeTruthy()
+})
+
+it('API 模式：平台未接入时同步如实显示已跳过，不提示完成', async () => {
+  const skipped = {
+    id: 'job-9', platform: 'educoder', status: 'skipped', startedAt: '2026-11-22T01:00:00Z', finishedAt: '2026-11-22T01:00:00Z',
+    error: 'educoder 平台尚未接入，本次未拉取数据',
+  }
+  let synced = false
+  mockApi(path => {
+    if (path === '/auth/me') return json({ message: 'unauthorized' }, false, 401)
+    if (path === '/auth/login') return json({ token: 'tok', user: { id: 'u1', email: 'student@example.com', createdAt: '2026-11-22T00:00:00Z' } })
+    if (path === '/connections') return json({ connections: [{ id: 'conn-9', platform: 'educoder', sessionStatus: 'unknown', lastSyncedAt: null, createdAt: '2026-11-22T00:00:00Z' }] })
+    if (path === '/sync-jobs') return json({ jobs: synced ? [skipped] : [] })
+    if (path === '/sync') { synced = true; return json({ jobs: [skipped] }) }
+    return json({}, false, 404)
+  })
+
+  const { default: App } = await import('../src/App')
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '登录', exact: true }))
+  const dialog = screen.getByRole('dialog', { name: '登录课序' })
+  await user.type(within(dialog).getByLabelText('邮箱'), 'student@example.com')
+  await user.type(within(dialog).getByLabelText('密码', { exact: true }), 'password')
+  await user.click(within(dialog).getByRole('button', { name: '登录', exact: true }))
+  expect(await screen.findByText('已登录：student@example.com')).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: '同步日志' }))
+  await user.click(screen.getByRole('button', { name: '发起同步' }))
+  expect(await screen.findByText('本次同步没有拉取到平台数据，详情见同步日志。')).toBeTruthy()
+  expect(screen.getByText('已跳过')).toBeTruthy()
+  expect(screen.getByText('educoder 平台尚未接入，本次未拉取数据')).toBeTruthy()
+  expect(screen.queryByText('同步任务已完成。')).toBeNull()
 })
 
 it('API 模式：登录失败显示服务端错误且不伪造登录态', async () => {

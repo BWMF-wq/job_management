@@ -24,7 +24,8 @@ export interface WorkspaceApiValue {
   connect: (platform: PlatformCode, credential: string) => Promise<boolean>
   disconnect: (id: string) => Promise<boolean>
   check: (id: string) => Promise<boolean>
-  sync: () => Promise<boolean>
+  /** Resolves to this run's jobs (one per connection), or null when the request failed. */
+  sync: () => Promise<SyncJobDto[] | null>
 }
 
 function useWorkspaceApiState(): WorkspaceApiValue {
@@ -78,10 +79,14 @@ function useWorkspaceApiState(): WorkspaceApiValue {
     setConnections(current => current.map(item => item.id === id ? { ...item, sessionStatus: result.sessionStatus } : item))
   }), [])
 
-  const sync = useCallback(() => run(async () => {
-    await triggerSync()
-    await refresh()
-  }), [refresh])
+  const sync = useCallback(async () => {
+    const box: { jobs: SyncJobDto[] | null } = { jobs: null }
+    const ok = await run(async () => {
+      box.jobs = (await triggerSync()).jobs
+      await refresh()
+    })
+    return ok ? box.jobs : null
+  }, [refresh])
 
   return useMemo(
     () => ({ enabled, connections, jobs, error, busy, refresh, connect, disconnect, check, sync }),

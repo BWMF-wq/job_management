@@ -66,13 +66,45 @@ test('checkConnection rejects blank connection IDs at the registry boundary', as
   }), /connectionId/)
 })
 
-test('scheduled runOnce is a safe no-op without configured connections', async () => {
-  const registry = new PlatformRegistry()
-  const sync = new SyncService(registry)
-  assert.equal(await sync.runOnce(), undefined)
+test('fetchConnection skips platforms without an adapter and never invents data', async () => {
+  const sync = new SyncService(new PlatformRegistry())
+  assert.equal(sync.supports('chaoxing'), false)
 
-  registry.register('chaoxing', () => {
-    assert.fail('Scheduled runs must not invent a connection context')
+  const result = await sync.fetchConnection({
+    userId: 'user-1', connectionId: 'connection-1', platform: 'chaoxing', credential: 'secret',
   })
-  assert.equal(await sync.runOnce(), undefined)
+  assert.equal(result.status, 'skipped')
+  assert.equal(result.sessionStatus, null)
+  assert.deepEqual(result.homeworks, [])
+  assert.match(result.error ?? '', /尚未接入/)
+})
+
+test('fetchConnection stops at an invalid session and reports platform errors as failures', async () => {
+  const registry = new PlatformRegistry()
+  let state: SessionState = 'captcha'
+  registry.register('chaoxing', (context) => ({
+    code: context.platform,
+    checkSession: async () => state,
+    fetchCourses: async () => {
+      if (state !== 'valid') assert.fail('An invalid session must not fetch courses')
+      throw new Error('network down')
+    },
+    fetchHomeworks: async () => [],
+  }))
+  const sync = new SyncService(registry)
+  const context: PlatformConnectionContext = {
+    userId: 'user-1', connectionId: 'connection-1', platform: 'chaoxing',
+  }
+
+  const blocked = await sync.fetchConnection(context)
+  assert.equal(blocked.status, 'failed')
+  assert.equal(blocked.sessionStatus, 'captcha')
+  assert.match(blocked.error ?? '', /captcha/)
+
+  state = 'valid'
+  const broken = await sync.fetchConnection(context)
+  assert.equal(broken.status, 'failed')
+  assert.equal(broken.sessionStatus, 'valid')
+  assert.match(broken.error ?? '', /network down/)
+  assert.deepEqual(broken.homeworks, [])
 })

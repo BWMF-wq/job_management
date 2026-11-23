@@ -200,6 +200,13 @@ const en = {
   'M': 'M',
   '头': 'E',
   '{count} 次平台同步': 'Platform syncs: {count}',
+  '没有可同步的平台连接，请先添加连接。': 'No platform connections to sync. Add a connection first.',
+  '部分平台未同步成功，详情见同步日志。': 'Some platforms did not sync. See the sync log for details.',
+  '本次同步没有拉取到平台数据，详情见同步日志。': 'No platform data was fetched. See the sync log for details.',
+  '同步成功': 'Synced',
+  '同步失败': 'Failed',
+  '已跳过': 'Skipped',
+  '同步中': 'Running',
 } as const
 
 export type MessageKey = keyof typeof en
