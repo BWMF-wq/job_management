@@ -82,6 +82,13 @@ export function mapEducoderStatus(item: Json): HomeworkStatus {
   if (/已评|已批/.test(label)) return 'graded'
   if (/已提交|已完成|延时提交|补交/.test(label)) return 'submitted'
   if (/未提交|未开启|未完成|待提交/.test(label)) return 'pending'
+  // Practice (shixun) homework has no status label; progress lives in the challenge counters.
+  if (text(item.student_passed_time)) return 'submitted'
+  const total = Number(item.challenge_count)
+  const finished = Number(item.finished_challenge_count)
+  if (Number.isFinite(total) && total > 0 && Number.isFinite(finished)) {
+    return finished >= total ? 'submitted' : 'pending'
+  }
   return 'unknown'
 }
 
