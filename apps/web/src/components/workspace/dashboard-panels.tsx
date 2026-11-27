@@ -8,6 +8,7 @@ import { useWorkspaceApi } from '../../features/api/use-workspace-api'
 import { useI18n } from '../../i18n/locale'
 import type { MessageKey } from '../../i18n/messages'
 import { PlatformMark } from './primitives'
+import { ChaoxingQrLogin } from './chaoxing-qr'
 
 const SHANGHAI_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' })
 
@@ -167,6 +168,10 @@ export function PlatformPanel({ onLogs, connections = [], enabled = false }: { o
       </div>
     })}</div>
     {live && target && <form className="connection-form" onSubmit={submit}>
+      {target.platform === 'chaoxing' && <>
+        <ChaoxingQrLogin onConfirmed={async () => { await api.refresh(); setTarget(null) }} />
+        <p className="connection-divider">{t('或使用凭证')}</p>
+      </>}
       <label htmlFor="connection-credential">{t('平台凭证')}</label>
       <input id="connection-credential" type="password" autoComplete="off" value={credential} onChange={event => setCredential(event.target.value)} placeholder={t(CREDENTIAL_HINT[target.platform])} aria-describedby="connection-credential-hint" required autoFocus />
       <p id="connection-credential-hint" className="form-hint">{t(CREDENTIAL_HINT[target.platform])} · {t('凭证加密保存在服务器，不会显示或回传。')}</p>

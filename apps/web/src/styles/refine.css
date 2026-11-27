@@ -75,3 +75,20 @@
 @media (prefers-reduced-motion: reduce) {
   .metric:hover, .course-card:hover { transform: none; }
 }
+
+/* 学习通扫码登录 */
+.qr-login { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.qr-frame { display: grid; place-items: center; width: 148px; height: 148px; border: 1px dashed var(--line); border-radius: 8px; background: #fff; color: var(--quiet); overflow: hidden; }
+.qr-frame img { width: 100%; height: 100%; object-fit: contain; transition: opacity .2s ease; }
+.qr-frame[data-state="scanned"] img, .qr-frame[data-state="confirmed"] img { opacity: .3; }
+.qr-frame[data-state="loading"] { animation: qr-pulse 1.2s ease-in-out infinite; }
+.qr-copy strong { display: block; margin-bottom: 4px; }
+.qr-copy p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.qr-copy p[data-state="scanned"], .qr-copy p[data-state="confirmed"] { color: var(--action); font-weight: 500; }
+.qr-copy p[data-state="error"], .qr-copy p[data-state="expired"], .qr-copy p[data-state="cancelled"] { color: #b42318; }
+.qr-copy .button { display: inline-flex; align-items: center; gap: 6px; }
+.connection-divider { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; color: var(--quiet); font-size: 13px; }
+.connection-divider::before, .connection-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+@keyframes qr-pulse { 50% { opacity: .55; } }
+@media (max-width: 520px) { .qr-login { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+@media (prefers-reduced-motion: reduce) { .qr-frame[data-state="loading"] { animation: none; } }

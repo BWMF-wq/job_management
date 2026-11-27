@@ -144,6 +144,31 @@ export function checkConnection(id: string) {
   return post<{ sessionStatus: ConnectionDto['sessionStatus'] }>(`/connections/${encodeURIComponent(id)}/check`)
 }
 
+export type QrState = 'waiting' | 'scanned' | 'confirmed' | 'expired' | 'cancelled'
+
+export interface QrStartDto {
+  sessionId: string
+  /** data: URL of the QR image. */
+  image: string
+  expiresAt: number
+}
+
+export interface QrPollDto {
+  state: QrState
+  nickname?: string
+  message?: string
+  /** Present once the scan is confirmed and the session has been saved server-side. */
+  connection?: ConnectionDto
+}
+
+export function startChaoxingQr() {
+  return post<QrStartDto>('/connections/qr/chaoxing')
+}
+
+export function pollChaoxingQr(sessionId: string) {
+  return request<QrPollDto>(`/connections/qr/chaoxing/${encodeURIComponent(sessionId)}`)
+}
+
 export function listSyncJobs() {
   return request<{ jobs: SyncJobDto[] }>('/sync-jobs')
 }

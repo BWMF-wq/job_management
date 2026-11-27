@@ -99,4 +99,22 @@ export class ConnectionsService {
     })
     return { sessionStatus }
   }
+
+  /**
+   * Stores a session cookie obtained by a login flow (e.g. QR scan): replaces the credential of the
+   * user's existing connection for that platform, or creates one, then checks it right away.
+   */
+  async saveSessionCookie(
+    userId: string,
+    platform: PlatformCode,
+    cookie: string,
+  ): Promise<ConnectionView> {
+    const existing = await this.prisma.platformConnection.findFirst({ where: { userId, platform } })
+    const view = existing
+      ? await this.updateCredential(userId, existing.id, cookie)
+      : await this.create(userId, platform, cookie)
+    const { sessionStatus } = await this.check(userId, view.id)
+      .catch(() => ({ sessionStatus: 'unknown' as SessionState }))
+    return { ...view, sessionStatus }
+  }
 }
