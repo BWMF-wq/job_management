@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, Check, ChevronDown, Clock3 } from 'lucide-react'
-import { getDeadlineState, groupHomeworks, isHandled, platformMeta, type Homework } from '../../features/homework/model'
+import { getDeadlineState, groupHomeworks, isHandled, platformMeta, type Homework, sourceLabel } from '../../features/homework/model'
 import { useI18n } from '../../i18n/locale'
 import { PlatformMark, StatusPill } from './primitives'
 
@@ -24,7 +24,7 @@ export function HomeworkList({ items, now, onSelect, onToggle }: Props) {
           {entries.map(item => <article key={item.id} className={`task-row ${isHandled(item) ? 'is-handled' : ''}`} data-deadline={isHandled(item) ? 'handled' : getDeadlineState(item, now)}>
             <button className={`task-check ${isHandled(item) ? 'checked' : ''}`} disabled={item.status === 'submitted' || item.status === 'graded'} onClick={() => onToggle(item.id)} aria-label={t(item.locallyCompleted ? '取消本地处理：{title}' : '标记本地处理：{title}', { title: item.title })} aria-pressed={isHandled(item)}>{isHandled(item) && <Check size={12} strokeWidth={2.5} />}</button>
             <div className="task-main"><button className="task-title" onClick={() => onSelect(item)} aria-label={t('查看作业：{title}', { title: item.title })}>{item.title}<ArrowUpRight size={14} /></button>
-              <div className="task-meta"><PlatformMark platform={item.platform} small /><span>{item.course}</span><span className="meta-dot">·</span><span className="source-label">{t(item.source === 'demo' ? '演示' : '本地添加')}</span></div>
+              <div className="task-meta"><PlatformMark platform={item.platform} small /><span>{item.course}</span><span className="meta-dot">·</span><span className="source-label">{t(sourceLabel(item.source, 'short'))}</span></div>
             </div>
             <div className="task-deadline"><span>{item.deadlineUtc ? `${formatDate(item.deadlineUtc)} · ${formatTime(item.deadlineUtc)}` : t('日期未确认')}</span><small className={!isHandled(item) ? `deadline-${getDeadlineState(item, now)}` : ''}><Clock3 size={11} />{relativeDeadline(item.deadlineUtc, now)}</small></div>
             <StatusPill item={item} />

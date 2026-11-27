@@ -9,7 +9,7 @@ const navigation = [
   { id: 'overview' as const, label: '总览', icon: LayoutDashboard },
   { id: 'homeworks' as const, label: '作业', icon: ListTodo },
   { id: 'courses' as const, label: '课程', icon: BookOpen },
-  { id: 'logs' as const, label: '同步日志', icon: ScrollText },
+  { id: 'logs' as const, label: '同步与连接', icon: ScrollText },
   { id: 'settings' as const, label: '设置', icon: Settings2 },
 ] as const
 interface Props {

@@ -61,17 +61,17 @@ it('API 模式：登录成功后显示账号，并能查看连接与同步日志
   await user.type(within(dialog).getByLabelText('密码', { exact: true }), 'password')
   await user.click(within(dialog).getByRole('button', { name: '登录', exact: true }))
 
-  expect(await screen.findByText('已登录：student@example.com')).toBeTruthy()
+  expect(await screen.findByText('student@example.com')).toBeTruthy()
   expect(await screen.findByText('待检查')).toBeTruthy()
   expect(calls).toContain('POST /auth/login')
   expect(calls).toContain('GET /connections')
 
-  await user.click(screen.getByRole('button', { name: '同步日志' }))
-  expect(await screen.findByText('1 次平台同步')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '同步与连接' }))
+  expect(await screen.findByText('1 个平台')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: '发起同步' }))
   await waitFor(() => expect(calls.filter(call => call === 'POST /sync').length).toBe(1))
-  expect(await screen.findByText('2 次平台同步')).toBeTruthy()
   expect(await screen.findByText('同步任务已完成。')).toBeTruthy()
+  expect(document.querySelectorAll('.sync-list li')).toHaveLength(1)
 })
 
 it('API 模式：平台未接入时同步如实显示已跳过，不提示完成', async () => {
@@ -97,9 +97,9 @@ it('API 模式：平台未接入时同步如实显示已跳过，不提示完成
   await user.type(within(dialog).getByLabelText('邮箱'), 'student@example.com')
   await user.type(within(dialog).getByLabelText('密码', { exact: true }), 'password')
   await user.click(within(dialog).getByRole('button', { name: '登录', exact: true }))
-  expect(await screen.findByText('已登录：student@example.com')).toBeTruthy()
+  expect(await screen.findByText('student@example.com')).toBeTruthy()
 
-  await user.click(screen.getByRole('button', { name: '同步日志' }))
+  await user.click(screen.getByRole('button', { name: '同步与连接' }))
   await user.click(screen.getByRole('button', { name: '发起同步' }))
   expect(await screen.findByText('本次同步没有拉取到平台数据，详情见同步日志。')).toBeTruthy()
   expect(screen.getByText('已跳过')).toBeTruthy()
@@ -170,4 +170,41 @@ it('API 模式：登录过期的连接给出提示，更新凭证后重新检查
   expect(bodies['PATCH /connections/conn-1']).toEqual({ credential: 'demo-account:demo-phrase' })
   expect(screen.queryByText('登录已过期，请更新凭证后重新检查。')).toBeNull()
   expect(screen.queryByLabelText('平台凭证')).toBeNull()
+})
+
+it('API 模式：总览只显示平台同步的作业，同步页每个平台只保留最近一次', async () => {
+  const job = (id: string, platform: string, status: string, startedAt: string, error: string | null = null) =>
+    ({ id, platform, status, startedAt, finishedAt: startedAt, error })
+  mockApi(path => {
+    if (path === '/auth/me') return json({ message: 'unauthorized' }, false, 401)
+    if (path === '/auth/login') return json({ token: 'tok', user: { id: 'u1', email: 'student@example.com', createdAt: '2026-11-22T00:00:00Z' } })
+    if (path === '/connections') return json({ connections: [] })
+    if (path === '/sync-jobs') return json({ jobs: [
+      job('j3', 'educoder', 'completed', '2026-11-27T01:00:00Z'),
+      job('j2', 'chaoxing', 'completed', '2026-11-27T00:30:00Z'),
+      job('j1', 'educoder', 'failed', '2026-11-26T01:00:00Z', '旧的失败记录'),
+    ] })
+    if (path === '/homeworks') return json({ homeworks: [
+      { id: 'hw-1', title: '实训：链表反转', course: '数据结构', platform: 'educoder', deadlineUtc: '2026-12-28T10:00:00Z', status: 'pending', syncedAt: '2026-11-27T01:00:00Z' },
+    ] })
+    return json({}, false, 404)
+  })
+
+  const { default: App } = await import('../src/App')
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '登录', exact: true }))
+  const dialog = screen.getByRole('dialog', { name: '登录课序' })
+  await user.type(within(dialog).getByLabelText('邮箱'), 'student@example.com')
+  await user.type(within(dialog).getByLabelText('密码', { exact: true }), 'test-password')
+  await user.click(within(dialog).getByRole('button', { name: '登录', exact: true }))
+
+  expect((await screen.findAllByRole('button', { name: '查看作业：实训：链表反转' })).length).toBeGreaterThan(0)
+  expect(screen.queryAllByText('第 6 章：线性代数基础训练')).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: '添加作业' })).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: '同步与连接' }))
+  const rows = [...document.querySelectorAll('.sync-list li')]
+  expect(rows.map(row => row.querySelector('.sync-platform')?.textContent)).toEqual(['学习通', '头歌'])
+  expect(screen.queryByText('旧的失败记录')).toBeNull()
 })

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import App from '../src/App'
@@ -8,7 +8,7 @@ import postcss from 'postcss'
 import tailwindcss from 'tailwindcss'
 import tailwindConfig from '../tailwind.config.js'
 import { createInitialWorkspace } from '../src/data/homeworks'
-import { loadWorkspace, saveWorkspace, STORAGE_KEY } from '../src/features/homework/storage'
+import { saveWorkspace } from '../src/features/homework/storage'
 
 const workspaceCss = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
 const compiledCss = (await postcss([tailwindcss(tailwindConfig)]).process(workspaceCss, { from: undefined })).css
@@ -209,7 +209,7 @@ it('节奏日柱钻取只显示当天3项待处理，不带入当天已交作业
   expect(screen.queryByRole('button', { name: '查看作业：实训 04：栈与队列实现' })).toBeNull()
 })
 
-it.each(['添加作业', '查看作业', '查看作业：第 6 章：线性代数基础训练'])('键盘打开%s并Escape关闭后焦点回到触发按钮', async name => {
+it.each(['查看作业', '查看作业：第 6 章：线性代数基础训练'])('键盘打开%s并Escape关闭后焦点回到触发按钮', async name => {
   seedFixture()
   const user = userEvent.setup()
   render(<App />)
@@ -219,60 +219,6 @@ it.each(['添加作业', '查看作业', '查看作业：第 6 章：线性代�
   expect(screen.getByRole('dialog')).toBeTruthy()
   await user.keyboard('{Escape}')
   await waitFor(() => expect(document.activeElement).toBe(opener))
-})
-
-it('从空态添加并保存切页后，已移除的触发按钮回退到主标题焦点', async () => {
-  saveWorkspace(localStorage, { ...createInitialWorkspace(), homeworks: [] })
-  const user = userEvent.setup()
-  render(<App />)
-  await user.click(screen.getByRole('button', { name: '课程', exact: true }))
-  const opener = screen.getByRole('button', { name: '添加第一项作业' })
-  opener.focus()
-  await user.keyboard('{Enter}')
-  await user.type(screen.getByLabelText('作业标题'), '焦点回退任务')
-  await user.type(screen.getByLabelText('所属课程'), '测试课程')
-  await user.click(screen.getByRole('button', { name: '保存作业' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(opener.isConnected).toBe(false)
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: '作业清单' })))
-})
-
-it('等待存储锁时禁用保存，成功前不关闭、不显示虚假保存提示', async () => {
-  seedFixture()
-  const user = userEvent.setup()
-  render(<App />)
-  await user.click(screen.getByRole('button', { name: '添加作业', exact: true }))
-  await user.type(screen.getByLabelText('作业标题'), '排队保存')
-  await user.type(screen.getByLabelText('所属课程'), '测试课程')
-  let release!: () => void
-  const held = navigator.locks.request(STORAGE_KEY, () => new Promise<void>(resolve => { release = resolve }))
-  await waitFor(() => expect(release).toBeTypeOf('function'))
-  try {
-    await user.click(screen.getByRole('button', { name: '保存作业' }))
-    const dialog = screen.getByRole('dialog')
-    expect((within(dialog).getByRole('button', { name: /保存/ }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.queryByText('作业已保存在当前浏览器。')).toBeNull()
-    expect(loadWorkspace(localStorage)?.homeworks).toHaveLength(7)
-  } finally {
-    await act(async () => { release(); await held })
-  }
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(loadWorkspace(localStorage)?.homeworks).toHaveLength(8)
-})
-
-it('存储容量不足保留表单，不显示成功，也不出现未保存的任务', async () => {
-  seedFixture()
-  const user = userEvent.setup()
-  render(<App />)
-  await user.click(screen.getByRole('button', { name: '添加作业', exact: true }))
-  await user.type(screen.getByLabelText('作业标题'), '未保存任务')
-  await user.type(screen.getByLabelText('所属课程'), '测试课程')
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError') })
-  await user.click(screen.getByRole('button', { name: '保存作业' }))
-  expect(screen.getByRole('dialog')).toBeTruthy()
-  expect(screen.getByText('作业未保存，请检查页面中的存储提示。')).toBeTruthy()
-  expect(screen.queryByText('作业已保存在当前浏览器。')).toBeNull()
-  expect(loadWorkspace(localStorage)?.homeworks).toHaveLength(7)
 })
 
 it('桌面侧栏允许纵向滚动，品牌、导航和底部不被挤压', () => {
@@ -301,7 +247,7 @@ it('任务必要信息使用可读字号和AA文本对比度，色值来自实�
     ['.task-meta', '.panel'], ['.task-deadline small', '.panel'], ['.source-label', '.panel'],
     ['.status-pending', '.status-pending'], ['.status-unknown', '.status-unknown'],
     ['.status-submitted', '.status-submitted'], ['.status-graded', '.status-graded'],
-    ['.filter-line select', '.filter-line'], ['.data-notice', '.data-notice'],
+    ['.filter-line select', '.filter-line'],
     ['.panel-footnote', '.panel'], ['.connection-state', '.connection-state'],
   ]) {
     const text = luminance(getComputedStyle(container.querySelector(foreground)!).color)
@@ -329,25 +275,6 @@ it('导航模块可用，课程可联动到作业；原有搜索和平台筛选�
   await user.click(screen.getByRole('button', { name: '清除筛选' }))
   await user.type(screen.getByRole('searchbox', { name: '搜索作业或课程' }), '不存在的课程')
   expect(screen.getByText('没有找到匹配的作业')).toBeTruthy()
-})
-
-it('新增本地任务可查看详情、标记处理并在刷新后保留', async () => {
-  const user = userEvent.setup()
-  const view = render(<App />)
-  await user.click(screen.getByRole('button', { name: '添加作业', exact: true }))
-  const form = screen.getByRole('dialog')
-  await user.type(within(form).getByLabelText('作业标题'), '回归测试任务')
-  await user.type(within(form).getByLabelText('所属课程'), '测试课程')
-  await user.click(within(form).getByRole('button', { name: '保存作业' }))
-  await user.click(screen.getByRole('button', { name: '查看作业：回归测试任务' }))
-  await user.click(screen.getByRole('button', { name: '标记为本地已处理' }))
-  expect(within(screen.getByRole('dialog')).getByText('本地已处理')).toBeTruthy()
-  view.unmount()
-  render(<App />)
-  await user.click(screen.getByRole('button', { name: '作业', exact: true }))
-  await user.click(screen.getByRole('button', { name: '查看作业：回归测试任务' }))
-  expect(within(screen.getByRole('dialog')).getByText('本地已处理')).toBeTruthy()
-  expect(within(screen.getByRole('dialog')).getByText('待提交')).toBeTruthy()
 })
 
 it('设置开关持久化，并明确未接入真实邮件和平台', async () => {

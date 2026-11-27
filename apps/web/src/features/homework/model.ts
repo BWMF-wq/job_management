@@ -2,9 +2,25 @@ import type { HomeworkDto, HomeworkStatus, PlatformCode } from '@deadline/contra
 import type { MessageKey } from '../../i18n/messages'
 
 export interface Homework extends HomeworkDto {
-  source: 'demo' | 'local'
+  /** demo: sample data; local: added in this browser; platform: synced from a connected platform. */
+  source: 'demo' | 'local' | 'platform'
   locallyCompleted: boolean
   notes: string
+}
+
+const sourceLabels: Record<'short' | 'record' | 'detail' | 'fact', Record<Homework['source'], MessageKey>> = {
+  short: { demo: '演示', local: '本地添加', platform: '平台同步' },
+  record: { demo: '演示记录', local: '本地记录', platform: '平台同步' },
+  detail: { demo: '演示记录 · 非平台数据', local: '本地添加', platform: '平台同步' },
+  fact: { demo: '演示样例', local: '本地记录', platform: '平台同步' },
+}
+export function sourceLabel(source: Homework['source'], kind: keyof typeof sourceLabels): MessageKey {
+  return sourceLabels[kind][source]
+}
+
+/** A synced platform record as shown in the workspace; the handled mark lives only in this browser. */
+export function fromPlatform(dto: HomeworkDto, handled: ReadonlySet<string>): Homework {
+  return { ...dto, source: 'platform', locallyCompleted: handled.has(dto.id), notes: '' }
 }
 
 export type Bucket = 'all' | 'active' | 'today' | 'urgent' | 'overdue' | 'unknown' | 'completed'
@@ -22,6 +38,8 @@ export interface WorkspaceState {
   homeworks: Homework[]
   reminders: ReminderPreferences
   showDemo: boolean
+  /** IDs of synced platform homework the user marked as handled in this browser. */
+  platformHandled?: string[]
 }
 export type DeadlineState = 'critical' | 'soon' | 'normal' | 'overdue' | 'unknown'
 

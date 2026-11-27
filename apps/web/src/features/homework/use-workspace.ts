@@ -54,7 +54,15 @@ export function useWorkspace() {
     return update(current => ({ ...current, reminders: { ...current.reminders, [key]: value } }))
   }
   function setShowDemo(value: boolean) { return update(current => ({ ...current, showDemo: value })) }
-  return { state, error, addHomework, toggleHandled, setReminder, setShowDemo }
+  function togglePlatformHandled(id: string) {
+    return update(current => {
+      const marked = new Set(current.platformHandled ?? [])
+      if (marked.has(id)) marked.delete(id)
+      else marked.add(id)
+      return { ...current, platformHandled: [...marked] }
+    })
+  }
+  return { state, error, addHomework, toggleHandled, togglePlatformHandled, setReminder, setShowDemo }
 }
 
 export function useNow() {

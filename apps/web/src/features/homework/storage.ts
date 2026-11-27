@@ -20,6 +20,7 @@ const workspaceSchema = z.object({
   })),
   reminders: z.object({ h24: z.boolean(), h3: z.boolean(), h1: z.boolean() }),
   showDemo: z.boolean(),
+  platformHandled: z.array(z.string().min(1)).optional(),
 })
 
 export function loadWorkspace(storage: Pick<Storage, 'getItem'>): WorkspaceState | null {

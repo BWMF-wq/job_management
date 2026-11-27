@@ -25,7 +25,7 @@ async function signIn() {
   await user.type(within(dialog).getByLabelText('邮箱'), 'student@example.com')
   await user.type(within(dialog).getByLabelText('密码', { exact: true }), 'password')
   await user.click(within(dialog).getByRole('button', { name: '登录', exact: true }))
-  expect(await screen.findByText('已登录：student@example.com')).toBeTruthy()
+  expect(await screen.findByText('student@example.com')).toBeTruthy()
   return user
 }
 

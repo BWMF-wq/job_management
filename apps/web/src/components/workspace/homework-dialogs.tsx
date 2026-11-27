@@ -3,7 +3,7 @@ import { ArrowUpRight, CalendarDays, Check, FileText, Info, RotateCcw } from 'lu
 import type { PlatformCode } from '@deadline/contracts'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet'
-import { parseDeadlineInput, platformMeta, statusLabels, type Homework } from '../../features/homework/model'
+import { parseDeadlineInput, platformMeta, statusLabels, type Homework, sourceLabel } from '../../features/homework/model'
 import { useI18n } from '../../i18n/locale'
 import { PlatformMark, StatusPill } from './primitives'
 
@@ -46,10 +46,10 @@ export function AddHomeworkDialog({ open, onOpenChange, onSave, onCloseAutoFocus
 export function HomeworkDetails({ item, now, onClose, onToggle, onCloseAutoFocus }: { item: Homework | null; now: number; onClose: () => void; onToggle: (id: string) => void; onCloseAutoFocus: (event: Event) => void }) {
   const { t, formatDate, formatTime, relativeDeadline } = useI18n()
   return <Sheet open={Boolean(item)} onOpenChange={open => { if (!open) onClose() }}><SheetContent className="homework-details" onCloseAutoFocus={onCloseAutoFocus}>
-    {item && <><SheetHeader><div className="detail-platform"><PlatformMark platform={item.platform} /><span>{t(platformMeta[item.platform].label)}<small>{t(item.source === 'demo' ? '演示记录 · 非平台数据' : '本地添加')}</small></span></div><SheetTitle>{item.title}</SheetTitle><SheetDescription>{item.course}</SheetDescription></SheetHeader>
+    {item && <><SheetHeader><div className="detail-platform"><PlatformMark platform={item.platform} /><span>{t(platformMeta[item.platform].label)}<small>{t(sourceLabel(item.source, 'detail'))}</small></span></div><SheetTitle>{item.title}</SheetTitle><SheetDescription>{item.course}</SheetDescription></SheetHeader>
       <div className="detail-status"><StatusPill item={item} />{item.score && <span>{t('得分 {score}', { score: item.score })}</span>}</div>
       <div className="detail-deadline"><CalendarDays size={20} /><div><span>{t('截止时间 · 北京时间')}</span><strong>{item.deadlineUtc ? `${formatDate(item.deadlineUtc)} ${formatTime(item.deadlineUtc)}` : t('尚未确认')}</strong><small>{relativeDeadline(item.deadlineUtc, now)}</small></div></div>
-      <dl className="detail-facts"><div><dt>{t('提交状态记录')}</dt><dd>{t(statusLabels[item.status])}</dd></div><div><dt>{t('数据来源')}</dt><dd>{t(item.source === 'demo' ? '演示样例' : '本地记录')}</dd></div><div><dt>{t('最近平台同步')}</dt><dd>{item.syncedAt ? `${formatDate(item.syncedAt)} ${formatTime(item.syncedAt)}` : t('尚未同步')}</dd></div></dl>
+      <dl className="detail-facts"><div><dt>{t('提交状态记录')}</dt><dd>{t(statusLabels[item.status])}</dd></div><div><dt>{t('数据来源')}</dt><dd>{t(sourceLabel(item.source, 'fact'))}</dd></div><div><dt>{t('最近平台同步')}</dt><dd>{item.syncedAt ? `${formatDate(item.syncedAt)} ${formatTime(item.syncedAt)}` : t('尚未同步')}</dd></div></dl>
       <div className="detail-notes"><h3><FileText size={15} />{t('备注')}</h3><p>{item.notes || t('还没有备注。')}</p></div>
       <div className="detail-actions"><p><Info size={14} />{t('本地处理标记不会改变平台的提交状态，也不会替你提交作业。')}</p><button className={`button ${item.locallyCompleted ? 'button-quiet' : 'button-primary'}`} onClick={() => onToggle(item.id)}>{item.locallyCompleted ? <RotateCcw size={16} /> : <Check size={16} />}{t(item.locallyCompleted ? '取消本地已处理' : '标记为本地已处理')}</button>{item.sourceUrl ? <a className="button button-quiet" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{t('打开原页面')}<ArrowUpRight size={16} /></a> : <span className="detail-no-link">{t('此记录暂未提供平台原页面链接')}</span>}</div>
     </>}

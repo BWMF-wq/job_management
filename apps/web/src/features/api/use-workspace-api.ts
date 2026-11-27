@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { PlatformCode } from '@deadline/contracts'
+import type { HomeworkDto, PlatformCode } from '@deadline/contracts'
 import { useAuth } from './auth-context'
 import {
   ApiError,
@@ -7,6 +7,7 @@ import {
   addConnection,
   checkConnection,
   listConnections,
+  listHomeworks,
   listSyncJobs,
   removeConnection,
   triggerSync,
@@ -19,6 +20,10 @@ export interface WorkspaceApiValue {
   enabled: boolean
   connections: ConnectionDto[]
   jobs: SyncJobDto[]
+  /** Homework synced from the user's platforms. */
+  homeworks: HomeworkDto[]
+  /** Set when the synced homework could not be loaded; kept apart so connections still show. */
+  homeworkError: string
   error: string
   busy: boolean
   refresh: () => Promise<void>
@@ -36,11 +41,17 @@ function useWorkspaceApiState(): WorkspaceApiValue {
   const enabled = apiEnabled() && Boolean(user)
   const [connections, setConnections] = useState<ConnectionDto[]>([])
   const [jobs, setJobs] = useState<SyncJobDto[]>([])
+  const [homeworks, setHomeworks] = useState<HomeworkDto[]>([])
+  const [homeworkError, setHomeworkError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const refresh = useCallback(async () => {
-    if (!enabled) return
+    if (!enabled) { setHomeworks([]); return }
+    const homeworkLoad = listHomeworks().then(
+      result => { setHomeworks(result.homeworks ?? []); setHomeworkError('') },
+      cause => setHomeworkError(messageOf(cause)),
+    )
     try {
       const [connectionResult, jobResult] = await Promise.all([listConnections(), listSyncJobs()])
       setConnections(connectionResult.connections)
@@ -49,6 +60,7 @@ function useWorkspaceApiState(): WorkspaceApiValue {
     } catch (cause) {
       setError(messageOf(cause))
     }
+    await homeworkLoad
   }, [enabled])
 
   useEffect(() => { void refresh() }, [refresh])
@@ -100,8 +112,8 @@ function useWorkspaceApiState(): WorkspaceApiValue {
   }, [refresh])
 
   return useMemo(
-    () => ({ enabled, connections, jobs, error, busy, refresh, connect, reauth, disconnect, check, sync }),
-    [enabled, connections, jobs, error, busy, refresh, connect, reauth, disconnect, check, sync],
+    () => ({ enabled, connections, jobs, homeworks, homeworkError, error, busy, refresh, connect, reauth, disconnect, check, sync }),
+    [enabled, connections, jobs, homeworks, homeworkError, error, busy, refresh, connect, reauth, disconnect, check, sync],
   )
 }
 

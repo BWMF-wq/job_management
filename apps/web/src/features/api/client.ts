@@ -1,4 +1,4 @@
-import type { PlatformCode } from '@deadline/contracts'
+import type { HomeworkDto, PlatformCode } from '@deadline/contracts'
 
 export const TOKEN_KEY = 'deadline.token'
 export const USER_KEY = 'deadline.user'
@@ -196,4 +196,8 @@ export function listSyncJobs() {
 
 export function triggerSync() {
   return post<{ jobs: SyncJobDto[] }>('/sync')
+}
+
+export function listHomeworks() {
+  return request<{ homeworks: HomeworkDto[] }>('/homeworks')
 }

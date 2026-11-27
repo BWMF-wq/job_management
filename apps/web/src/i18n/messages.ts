@@ -271,6 +271,12 @@ const en = {
   '同步失败': 'Failed',
   '已跳过': 'Skipped',
   '同步中': 'Running',
+  '立即同步': 'Sync now',
+  '各平台最近同步': 'Latest sync per platform',
+  '{count} 个平台': '{count} platforms',
+  '连接平台后，作业会自动同步到这里。': 'Connect a platform and your assignments will sync here automatically.',
+  '前往同步与连接': 'Go to sync & connections',
+  '平台同步': 'Platform sync',
 } as const
 
 export type MessageKey = keyof typeof en
