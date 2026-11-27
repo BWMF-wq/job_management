@@ -105,11 +105,21 @@ export function parseCourseList(body: unknown): CourseRef[] | null {
 export function parseWorkEnc(html: string): string | null {
   const match = /<input[^>]*\bid="workEnc"[^>]*\bvalue="([^"]*)"/.exec(html)
     ?? /<input[^>]*\bvalue="([^"]*)"[^>]*\bid="workEnc"/.exec(html)
-  return match?.[1] || null
+  if (match?.[1]) return match[1]
+  // Newer (mooc2) course pages expose the enc in a script variable or in the work-list link.
+  const fallback = /\bworkEnc["']?\s*[:=]\s*["']([^"']+)["']/.exec(html)
+    ?? /\/work\/list[^"'\s<>]*[?&](?:amp;)?enc=([^&"'\s<>]+)/.exec(html)
+  return fallback?.[1] || null
 }
 
 export function looksLikeLoginPage(html: string): boolean {
-  return /passport2\.chaoxing\.com\/(login|fanyalogin)|用户登录/.test(html)
+  // A plain link to passport2 (e.g. a "switch account" link in a header) is not a login page.
+  // Only a login title, a login form, or a redirect to passport counts.
+  const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ?? ''
+  if (/登录/.test(title)) return true
+  if (/<form[^>]*\baction=["'][^"']*passport2\.chaoxing\.com\/(?:login|fanyalogin)/i.test(html)) return true
+  return /(?:location(?:\.href)?\s*=|location\.(?:replace|assign)\s*\()\s*["'][^"']*passport2\.chaoxing\.com\/(?:login|fanyalogin)/i.test(html)
+    || /<meta[^>]*http-equiv=["']refresh["'][^>]*passport2\.chaoxing\.com/i.test(html)
 }
 
 function decodeEntities(text: string): string {

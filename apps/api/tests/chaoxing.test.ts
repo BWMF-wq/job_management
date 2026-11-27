@@ -175,7 +175,10 @@ test('courses without a homework module yield nothing; a login page mid-sync is 
   assert.deepEqual(await noModule.fetchHomeworks(course), [])
 
   const kicked = new ChaoxingAdapter(context('1:x'), {
-    http: fakeHttp({ middle: '<a href="https://passport2.chaoxing.com/login">用户登录</a>' }).http, delayMs: 0,
+    // A real redirect to the login page: login title plus the passport login form.
+    http: fakeHttp({
+      middle: '<html><head><title>用户登录</title></head><body><form action="https://passport2.chaoxing.com/fanyalogin" method="post"></form></body></html>',
+    }).http, delayMs: 0,
   })
   const [again] = await kicked.fetchCourses()
   await assert.rejects(kicked.fetchHomeworks(again), /登录已失效/)

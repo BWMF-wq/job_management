@@ -55,10 +55,21 @@ export class SyncService {
       }
 
       const homeworks: RawHomework[] = []
-      for (const course of await adapter.fetchCourses()) {
-        const items = await adapter.fetchHomeworks(course)
-        homeworks.push(...items.map(item => ({ ...item, courseKey: item.courseKey ?? course.externalId })))
+      const courses = await adapter.fetchCourses()
+      const failures: string[] = []
+      for (const course of courses) {
+        // One broken course page must not abort the whole platform sync.
+        try {
+          const items = await adapter.fetchHomeworks(course)
+          homeworks.push(...items.map(item => ({ ...item, courseKey: item.courseKey ?? course.externalId })))
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : String(cause)
+          failures.push(message)
+          this.logger.warn(`Skipping course ${course.externalId} for connection ${context.connectionId}: ${message}`)
+        }
       }
+      // If every course failed, the problem is the session or the platform, not a single course.
+      if (courses.length > 0 && failures.length === courses.length) throw new Error(failures[0])
       return { status: 'completed', sessionStatus, homeworks, error: null }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
