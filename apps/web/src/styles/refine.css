@@ -90,5 +90,12 @@
 .connection-divider { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; color: var(--quiet); font-size: 13px; }
 .connection-divider::before, .connection-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 @keyframes qr-pulse { 50% { opacity: .55; } }
+.window-login { grid-template-columns: auto 1fr; }
+.window-login-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: color-mix(in srgb, var(--action) 12%, transparent); color: var(--action); }
+.window-login-mark[data-state="opening"], .window-login-mark[data-state="waiting"] { animation: qr-pulse 1.4s ease-in-out infinite; }
+.window-login-mark[data-state="confirmed"] { background: color-mix(in srgb, #12b76a 16%, transparent); color: #067647; }
+.window-login .qr-copy .button + .button { margin-left: 8px; }
+.qr-copy p[data-state="waiting"] { color: var(--action); }
+.qr-copy p[data-state="failed"] { color: #b42318; }
 @media (max-width: 520px) { .qr-login { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
 @media (prefers-reduced-motion: reduce) { .qr-frame[data-state="loading"] { animation: none; } }

@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n/locale'
 import type { MessageKey } from '../../i18n/messages'
 import { PlatformMark } from './primitives'
 import { ChaoxingQrLogin } from './chaoxing-qr'
+import { BrowserLogin } from './browser-login'
 
 const SHANGHAI_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' })
 
@@ -113,6 +114,19 @@ const CREDENTIAL_HINT: Record<PlatformCode, MessageKey> = {
   educoder: '浏览器 Cookie',
 }
 
+/** Cookie names a pasted credential must contain before it is worth sending to the server. */
+const REQUIRED_COOKIES: Partial<Record<PlatformCode, { names: string[]; message: MessageKey }>> = {
+  icourse163: { names: ['STUDY_SESS', 'NTESSTUDYSI'], message: 'Cookie 缺少 STUDY_SESS 或 NTESSTUDYSI，请复制完整的 Cookie。' },
+  educoder: { names: ['_educoder_session'], message: 'Cookie 缺少 _educoder_session，请复制完整的 Cookie。' },
+}
+
+export function credentialProblem(platform: PlatformCode, credential: string): MessageKey | null {
+  const rule = REQUIRED_COOKIES[platform]
+  if (!rule) return null
+  const names = new Set(credential.split(';').map(part => part.split('=')[0].trim()).filter(Boolean))
+  return rule.names.every(name => names.has(name)) ? null : rule.message
+}
+
 interface CredentialTarget {
   platform: PlatformCode
   /** Set when replacing the credential of an existing connection. */
@@ -137,6 +151,8 @@ export function PlatformPanel({ onLogs, connections = [], enabled = false }: { o
     event.preventDefault()
     if (!target) return
     setFormError('')
+    const problem = credentialProblem(target.platform, credential.replace(/^cookie:\s*/i, ''))
+    if (problem) { setFormError(t(problem)); return }
     const ok = target.connectionId
       ? await api.reauth(target.connectionId, credential)
       : await api.connect(target.platform, credential)
@@ -171,6 +187,10 @@ export function PlatformPanel({ onLogs, connections = [], enabled = false }: { o
       {target.platform === 'chaoxing' && <>
         <ChaoxingQrLogin onConfirmed={async () => { await api.refresh(); setTarget(null) }} />
         <p className="connection-divider">{t('或使用凭证')}</p>
+      </>}
+      {(target.platform === 'icourse163' || target.platform === 'educoder') && <>
+        <BrowserLogin platform={target.platform} onConfirmed={async () => { await api.refresh(); setTarget(null) }} />
+        <p className="connection-divider">{t('或粘贴 Cookie')}</p>
       </>}
       <label htmlFor="connection-credential">{t('平台凭证')}</label>
       <input id="connection-credential" type="password" autoComplete="off" value={credential} onChange={event => setCredential(event.target.value)} placeholder={t(CREDENTIAL_HINT[target.platform])} aria-describedby="connection-credential-hint" required autoFocus />

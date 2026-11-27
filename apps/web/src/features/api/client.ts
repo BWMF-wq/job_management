@@ -169,6 +169,27 @@ export function pollChaoxingQr(sessionId: string) {
   return request<QrPollDto>(`/connections/qr/chaoxing/${encodeURIComponent(sessionId)}`)
 }
 
+export type BrowserLoginState = 'waiting' | 'confirmed' | 'expired' | 'cancelled' | 'failed'
+
+export interface BrowserLoginPollDto {
+  state: BrowserLoginState
+  message?: string
+  /** Present once the login is detected and the session has been saved server-side. */
+  connection?: ConnectionDto
+}
+
+export function startBrowserLogin(platform: 'icourse163' | 'educoder') {
+  return post<{ sessionId: string; expiresAt: number }>(`/connections/browser/${platform}`)
+}
+
+export function pollBrowserLogin(sessionId: string) {
+  return request<BrowserLoginPollDto>(`/connections/browser/${encodeURIComponent(sessionId)}`)
+}
+
+export function cancelBrowserLogin(sessionId: string) {
+  return request<{ ok: true }>(`/connections/browser/${encodeURIComponent(sessionId)}`, { method: 'DELETE' })
+}
+
 export function listSyncJobs() {
   return request<{ jobs: SyncJobDto[] }>('/sync-jobs')
 }
