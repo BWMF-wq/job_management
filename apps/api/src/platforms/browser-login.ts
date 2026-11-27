@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { EDUCODER_ENDPOINTS, EDUCODER_USER_AGENT } from './educoder/endpoints'
+import { parseUserLogin } from './educoder/parsers'
 
 /**
  * Window login for platforms whose QR code lives behind a third-party OAuth page (MOOC, 头歌):
@@ -26,6 +28,12 @@ export interface LoginWindow {
 }
 
 export type WindowLauncher = (url: string) => Promise<LoginWindow>
+
+/**
+ * Confirms that a captured cookie really belongs to a signed-in user. Needed because some
+ * platforms (头歌) hand guests a session cookie with the same name as a logged-in one.
+ */
+export type SessionVerifier = (platform: BrowserLoginPlatform, cookie: string) => Promise<boolean>
 
 interface LoginTarget {
   url: string
@@ -81,6 +89,21 @@ export function sessionCookieHeader(platform: BrowserLoginPlatform, cookies: Bro
   }
   if (!target.required.every(name => picked.has(name))) return null
   return [...picked].map(([name, value]) => `${name}=${value}`).join('; ')
+}
+
+/** Production verifier: asks the platform who the cookie belongs to. */
+export const verifyPlatformSession: SessionVerifier = async (platform, cookie) => {
+  if (platform !== 'educoder') return true
+  try {
+    const response = await fetch(`${EDUCODER_ENDPOINTS.origin}${EDUCODER_ENDPOINTS.userInfo}`, {
+      headers: { Cookie: cookie, 'User-Agent': EDUCODER_USER_AGENT, Referer: `${EDUCODER_ENDPOINTS.web}/`, Origin: EDUCODER_ENDPOINTS.web },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) return false
+    return parseUserLogin(await response.text()) !== null
+  } catch {
+    return false
+  }
 }
 
 const BROWSER_CANDIDATES = [
@@ -160,6 +183,8 @@ interface BrowserSession {
 
 export interface BrowserLoginOptions {
   launcher?: WindowLauncher
+  /** Checks a candidate cookie before it is accepted; without one any cookie with the required names counts. */
+  verify?: SessionVerifier
   now?: () => number
   ttlMs?: number
 }
@@ -169,11 +194,13 @@ const DEFAULT_TTL_MS = 5 * 60_000
 export class BrowserLogin {
   private readonly sessions = new Map<string, BrowserSession>()
   private readonly launcher: WindowLauncher
+  private readonly verify?: SessionVerifier
   private readonly now: () => number
   private readonly ttlMs: number
 
   constructor(options: BrowserLoginOptions = {}) {
     this.launcher = options.launcher ?? createLocalBrowserLauncher()
+    this.verify = options.verify
     this.now = options.now ?? Date.now
     this.ttlMs = options.ttlMs ?? DEFAULT_TTL_MS
   }
@@ -212,6 +239,9 @@ export class BrowserLogin {
       return { state: 'cancelled', platform, message: '登录窗口已关闭' }
     }
     if (!cookie) return { state: 'waiting', platform }
+    // A guest cookie looks like a real one; keep waiting until the platform recognises the user.
+    if (this.verify && !(await this.verify(platform, cookie))) return { state: 'waiting', platform }
+    if (!this.sessions.has(sessionId)) return { state: 'expired', platform }
     await this.drop(sessionId)
     return { state: 'confirmed', platform, cookie }
   }

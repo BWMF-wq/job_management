@@ -98,3 +98,28 @@ test('a launch failure surfaces as an error and cancel closes an open window', a
   assert.equal(fake.state.closed, true)
   assert.equal((await login.poll('u1', sessionId)).state, 'expired')
 })
+
+test('a guest cookie with the right name keeps waiting until the platform recognises the user', async () => {
+  const fake = fakeWindow()
+  let signedIn = false
+  const checked: string[] = []
+  const login = new BrowserLogin({
+    launcher: async () => fake.window,
+    verify: async (_platform, cookie) => { checked.push(cookie); return signedIn },
+    now: () => 1_000,
+    ttlMs: 60_000,
+  })
+  const { sessionId } = await login.start('u1', 'educoder')
+  fake.state.url = 'https://www.educoder.net/'
+  fake.state.cookies = [{ name: '_educoder_session', value: 'guest-fixture', domain: 'www.educoder.net' }]
+  assert.equal((await login.poll('u1', sessionId)).state, 'waiting')
+  assert.equal(fake.state.closed, false)
+  assert.deepEqual(checked, ['_educoder_session=guest-fixture'])
+
+  signedIn = true
+  fake.state.cookies = [{ name: '_educoder_session', value: 'user-fixture', domain: 'www.educoder.net' }]
+  const confirmed = await login.poll('u1', sessionId)
+  assert.equal(confirmed.state, 'confirmed')
+  assert.equal(confirmed.cookie, '_educoder_session=user-fixture')
+  assert.equal(fake.state.closed, true)
+})
