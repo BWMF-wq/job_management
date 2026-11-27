@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Bell, BookOpen, ChevronRight, Languages, LayoutDashboard, ListTodo, ScrollText, Settings2 } from 'lucide-react'
 import { useI18n } from '../../i18n/locale'
 import { AuthDialog, type AuthMode } from './auth-dialog'
+import { useOptionalAuth } from '../../features/api/auth-context'
 
 export type Page = 'overview' | 'homeworks' | 'courses' | 'logs' | 'settings'
 const navigation = [
@@ -22,6 +23,8 @@ interface Props {
 
 export function WorkspaceLayout({ page, onNavigate, remaining, status, children }: Props) {
   const { locale, setLocale, t } = useI18n()
+  const auth = useOptionalAuth()
+  const user = auth?.user ?? null
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const authOpener = useRef<HTMLElement | null>(null)
   const brand = useRef<HTMLButtonElement | null>(null)
@@ -56,8 +59,15 @@ export function WorkspaceLayout({ page, onNavigate, remaining, status, children 
         <div className="topbar-actions">
           <button type="button" className="button button-quiet compact locale-toggle" aria-label={t(locale === 'zh' ? '切换到英文' : '切换到中文')} onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}><Languages size={16} />{locale === 'zh' ? 'EN' : '中文'}</button>
           <button className="icon-button" aria-label={t('提醒设置')} onClick={() => onNavigate('settings')}><Bell size={18} /></button>
-          <button className="button button-quiet" onClick={() => openAuth('login')}>{t('登录')}</button>
-          <button className="button button-primary" onClick={() => openAuth('register')}>{t('注册')}</button>
+          {user
+            ? <>
+                <span className="topbar-user" title={user.email}>{user.email}</span>
+                <button className="button button-quiet" onClick={() => auth?.signOut()}>{t('退出登录')}</button>
+              </>
+            : <>
+                <button className="button button-quiet" onClick={() => openAuth('login')}>{t('登录')}</button>
+                <button className="button button-primary" onClick={() => openAuth('register')}>{t('注册')}</button>
+              </>}
         </div>
       </header>
       <main id="main-content" className="workspace-content">{children}</main>

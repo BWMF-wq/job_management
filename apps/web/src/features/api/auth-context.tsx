@@ -55,3 +55,8 @@ export function useAuth(): AuthValue {
   if (!value) throw new Error('useAuth must be used within AuthProvider')
   return value
 }
+
+/** Same as useAuth, but returns null outside AuthProvider (used by layout pieces rendered in isolation). */
+export function useOptionalAuth(): AuthValue | null {
+  return useContext(AuthContext)
+}
